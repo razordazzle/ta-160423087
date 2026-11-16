@@ -140,8 +140,7 @@ class CariRekomendasiController extends Controller
 
         $langkah=5;
         $batas=max($langkah,(int)$request->query('tampil',$langkah));
-        $tampil=$hasil->take($batas);
 
-        return view('cari-rekomendasi.hasil',compact('hasil','pencarian','idWishlist','asal','tampil','batas','langkah'));
+        return view('cari-rekomendasi.hasil',compact('hasil','pencarian','idWishlist','asal','batas','langkah'));
     }
 }
