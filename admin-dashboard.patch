@@ -1,0 +1,1025 @@
+diff --git a/app/Http/Controllers/Admin/BobotDefaultController.php b/app/Http/Controllers/Admin/BobotDefaultController.php
+new file mode 100644
+index 0000000..8e5b99e
+--- /dev/null
++++ b/app/Http/Controllers/Admin/BobotDefaultController.php
+@@ -0,0 +1,39 @@
++<?php
++
++namespace App\Http\Controllers\Admin;
++
++use App\Http\Controllers\Controller;
++use App\Models\BobotDefault;
++use App\Models\Kriteria;
++use Illuminate\Http\Request;
++
++class BobotDefaultController extends Controller
++{
++    public function edit(){
++        $kriteriaList=Kriteria::orderBy('id_kriteria')->get();
++        $bobot=BobotDefault::pluck('nilai_bobot','id_kriteria');
++        return view('admin.bobot',compact('kriteriaList','bobot'));
++    }
++
++    public function update(Request $request){
++        $idKriteria=Kriteria::pluck('id_kriteria');
++
++        $request->validate([
++            'bobot'=>'required|array|size:'.$idKriteria->count(),
++            'bobot.*'=>'required|numeric|gt:0|lt:1',
++        ]);
++
++        $bobotInput=collect($request->bobot)->only($idKriteria->all());
++        if($bobotInput->count()!==$idKriteria->count())
++            return back()->withErrors(['bobot'=>'Bobot setiap kriteria harus diisi.'])->withInput();
++
++        $total=$bobotInput->sum();
++        if(abs($total-1)>0.0001)
++            return back()->withErrors(['bobot'=>'Jumlah seluruh bobot harus 1 (saat ini '.number_format($total,4,',','.').').'])->withInput();
++
++        foreach($bobotInput as $id=>$nilai)
++            BobotDefault::updateOrCreate(['id_kriteria'=>$id],['nilai_bobot'=>$nilai]);
++
++        return back()->with('pesan','Bobot default berhasil diperbarui.');
++    }
++}
+diff --git a/app/Http/Controllers/Admin/DashboardController.php b/app/Http/Controllers/Admin/DashboardController.php
+new file mode 100644
+index 0000000..4e0c078
+--- /dev/null
++++ b/app/Http/Controllers/Admin/DashboardController.php
+@@ -0,0 +1,26 @@
++<?php
++
++namespace App\Http\Controllers\Admin;
++
++use App\Http\Controllers\Controller;
++use App\Models\Destinasi;
++use App\Models\Fasilitas;
++use App\Models\Kategori;
++use App\Models\Pencarian;
++use App\Models\User;
++
++class DashboardController extends Controller
++{
++    public function index(){
++        $ringkasan=[
++            'destinasiAktif'=>Destinasi::aktif()->count(),
++            'destinasiNonaktif'=>Destinasi::where('aktif',false)->count(),
++            'kategori'=>Kategori::count(),
++            'fasilitas'=>Fasilitas::count(),
++            'penggunaTerdaftar'=>User::whereNotNull('email')->where('peran','pengguna')->count(),
++            'pencarian'=>Pencarian::whereHas('hasilRekomendasi')->count(),
++        ];
++
++        return view('admin.dashboard',compact('ringkasan'));
++    }
++}
+diff --git a/app/Http/Controllers/Admin/DestinasiController.php b/app/Http/Controllers/Admin/DestinasiController.php
+new file mode 100644
+index 0000000..effe326
+--- /dev/null
++++ b/app/Http/Controllers/Admin/DestinasiController.php
+@@ -0,0 +1,124 @@
++<?php
++
++namespace App\Http\Controllers\Admin;
++
++use App\Http\Controllers\Controller;
++use App\Models\Destinasi;
++use App\Models\Fasilitas;
++use App\Models\Kategori;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\Storage;
++
++class DestinasiController extends Controller
++{
++    public function index(Request $request){
++        $query=Destinasi::with('kategori')->orderBy('nama');
++        if($request->filled('q')) $query->where('nama','like','%'.$request->q.'%');
++        $destinasiList=$query->get();
++
++        return view('admin.destinasi.index',compact('destinasiList'));
++    }
++
++    public function create(){
++        $destinasi=new Destinasi(['aktif'=>true]);
++        return $this->form($destinasi);
++    }
++
++    public function store(Request $request){
++        $data=$this->validasi($request);
++        $data['gambar']=$this->simpanGambar($request);
++
++        $destinasi=Destinasi::create($data);
++        $destinasi->kategori()->sync($request->input('kategori',[]));
++        $destinasi->fasilitas()->sync($request->input('fasilitas',[]));
++
++        return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil ditambahkan.');
++    }
++
++    public function edit(Destinasi $destinasi){
++        return $this->form($destinasi);
++    }
++
++    public function update(Request $request,Destinasi $destinasi){
++        $data=$this->validasi($request,$destinasi);
++
++        if($request->hasFile('gambar')){
++            $this->hapusGambar($destinasi->gambar);
++            $data['gambar']=$this->simpanGambar($request);
++        }
++
++        $destinasi->update($data);
++        $destinasi->kategori()->sync($request->input('kategori',[]));
++        $destinasi->fasilitas()->sync($request->input('fasilitas',[]));
++
++        return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil diperbarui.');
++    }
++
++    public function status(Destinasi $destinasi){
++        $destinasi->update(['aktif'=>!$destinasi->aktif]);
++
++        if(!$destinasi->aktif){
++            $destinasi->wishlistPengguna()->detach();
++            return back()->with('pesan','Destinasi dinonaktifkan dan tidak lagi ditampilkan kepada pengguna.');
++        }
++
++        return back()->with('pesan','Destinasi diaktifkan kembali.');
++    }
++
++    public function destroy(Destinasi $destinasi){
++        if($destinasi->hasilRekomendasi()->exists())
++            return back()->withErrors(['hapus'=>'Destinasi sudah tercatat pada riwayat rekomendasi pengguna sehingga tidak dapat dihapus. Nonaktifkan destinasi ini sebagai gantinya.']);
++
++        $destinasi->kategori()->detach();
++        $destinasi->fasilitas()->detach();
++        $destinasi->wishlistPengguna()->detach();
++        $this->hapusGambar($destinasi->gambar);
++        $destinasi->delete();
++
++        return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil dihapus.');
++    }
++
++    private function form(Destinasi $destinasi){
++        $kategoriList=Kategori::orderBy('nama_kategori')->get();
++        $fasilitasList=Fasilitas::orderBy('nama_fasilitas')->get();
++        $kategoriTerpilih=old('kategori',$destinasi->exists ? $destinasi->kategori->pluck('id_kategori')->all() : []);
++        $fasilitasTerpilih=old('fasilitas',$destinasi->exists ? $destinasi->fasilitas->pluck('id_fasilitas')->all() : []);
++
++        return view('admin.destinasi.form',compact('destinasi','kategoriList','fasilitasList','kategoriTerpilih','fasilitasTerpilih'));
++    }
++
++    private function validasi(Request $request,?Destinasi $destinasi=null):array{
++        $data=$request->validate([
++            'nama'=>'required|string|max:255',
++            'harga_tiket'=>'required|integer|min:0',
++            'latitude'=>'required|numeric|between:-8.9,-8.05',
++            'longitude'=>'required|numeric|between:114.4,115.75',
++            'rating'=>'required|numeric|between:0,5',
++            'popularitas'=>'required|integer|min:0',
++            'deskripsi'=>'required|string',
++            'gambar'=>($destinasi ? 'nullable' : 'required').'|image|mimes:jpg,jpeg,png,webp|max:2048',
++            'kategori'=>'required|array|min:1',
++            'kategori.*'=>'integer|exists:kategori,id_kategori',
++            'fasilitas'=>'nullable|array',
++            'fasilitas.*'=>'integer|exists:fasilitas,id_fasilitas',
++        ],[
++            'latitude.between'=>'Latitude harus berada di wilayah Bali (-8,9 sampai -8,05).',
++            'longitude.between'=>'Longitude harus berada di wilayah Bali (114,4 sampai 115,75).',
++            'kategori.required'=>'Pilih minimal satu kategori.',
++        ]);
++
++        unset($data['gambar'],$data['kategori'],$data['fasilitas']);
++        return $data;
++    }
++
++    private function simpanGambar(Request $request):?string{
++        if(!$request->hasFile('gambar')) return null;
++
++        $path=$request->file('gambar')->store('destinasi','public');
++        return basename($path);
++    }
++
++    private function hapusGambar(?string $gambar):void{
++        if($gambar) Storage::disk('public')->delete('destinasi/'.$gambar);
++    }
++}
+diff --git a/app/Http/Controllers/Admin/FasilitasController.php b/app/Http/Controllers/Admin/FasilitasController.php
+new file mode 100644
+index 0000000..03eef27
+--- /dev/null
++++ b/app/Http/Controllers/Admin/FasilitasController.php
+@@ -0,0 +1,37 @@
++<?php
++
++namespace App\Http\Controllers\Admin;
++
++use App\Http\Controllers\Controller;
++use App\Models\Fasilitas;
++use Illuminate\Http\Request;
++use Illuminate\Validation\Rule;
++
++class FasilitasController extends Controller
++{
++    public function index(){
++        $fasilitasList=Fasilitas::withCount('destinasi')->orderBy('nama_fasilitas')->get();
++        return view('admin.fasilitas',compact('fasilitasList'));
++    }
++
++    public function store(Request $request){
++        $data=$request->validate(['nama_fasilitas'=>'required|string|max:100|unique:fasilitas,nama_fasilitas']);
++        Fasilitas::create($data);
++        return back()->with('pesan','Fasilitas berhasil ditambahkan.');
++    }
++
++    public function update(Request $request,Fasilitas $fasilitas){
++        $data=$request->validate(['nama_fasilitas'=>['required','string','max:100',Rule::unique('fasilitas','nama_fasilitas')->ignore($fasilitas->id_fasilitas,'id_fasilitas')]]);
++        $fasilitas->update($data);
++        return back()->with('pesan','Fasilitas berhasil diperbarui.');
++    }
++
++    public function destroy(Fasilitas $fasilitas){
++        if($fasilitas->pencarian()->exists())
++            return back()->withErrors(['hapus'=>'Fasilitas sudah dipilih pada riwayat pencarian pengguna sehingga tidak dapat dihapus.']);
++
++        $fasilitas->destinasi()->detach();
++        $fasilitas->delete();
++        return back()->with('pesan','Fasilitas berhasil dihapus.');
++    }
++}
+diff --git a/app/Http/Controllers/Admin/KategoriController.php b/app/Http/Controllers/Admin/KategoriController.php
+new file mode 100644
+index 0000000..98fb078
+--- /dev/null
++++ b/app/Http/Controllers/Admin/KategoriController.php
+@@ -0,0 +1,34 @@
++<?php
++
++namespace App\Http\Controllers\Admin;
++
++use App\Http\Controllers\Controller;
++use App\Models\Kategori;
++use Illuminate\Http\Request;
++use Illuminate\Validation\Rule;
++
++class KategoriController extends Controller
++{
++    public function index(){
++        $kategoriList=Kategori::withCount('destinasi')->orderBy('nama_kategori')->get();
++        return view('admin.kategori',compact('kategoriList'));
++    }
++
++    public function store(Request $request){
++        $data=$request->validate(['nama_kategori'=>'required|string|max:100|unique:kategori,nama_kategori']);
++        Kategori::create($data);
++        return back()->with('pesan','Kategori berhasil ditambahkan.');
++    }
++
++    public function update(Request $request,Kategori $kategori){
++        $data=$request->validate(['nama_kategori'=>['required','string','max:100',Rule::unique('kategori','nama_kategori')->ignore($kategori->id_kategori,'id_kategori')]]);
++        $kategori->update($data);
++        return back()->with('pesan','Kategori berhasil diperbarui.');
++    }
++
++    public function destroy(Kategori $kategori){
++        $kategori->destinasi()->detach();
++        $kategori->delete();
++        return back()->with('pesan','Kategori berhasil dihapus.');
++    }
++}
+diff --git a/app/Http/Controllers/DestinasiController.php b/app/Http/Controllers/DestinasiController.php
+index aa7156a..1e36b70 100644
+--- a/app/Http/Controllers/DestinasiController.php
++++ b/app/Http/Controllers/DestinasiController.php
+@@ -9,7 +9,7 @@
+ class DestinasiController extends Controller
+ {
+     public function index(Request $request){
+-        $query=Destinasi::query();
++        $query=Destinasi::aktif();
+ 
+         if($request->filled('kategori')){
+             $query->whereHas('kategori',function ($q) use ($request){
+@@ -26,6 +26,8 @@ public function index(Request $request){
+     }
+ 
+     public function show(Destinasi $destinasi){
++        abort_unless($destinasi->aktif,404);
++
+         $sebelumnya=url()->previous();
+         if($sebelumnya !== url()->current() && !str_starts_with($sebelumnya,route('wishlist.index')))
+             session(['detail_asal'=>$sebelumnya]);
+diff --git a/app/Http/Controllers/HomeController.php b/app/Http/Controllers/HomeController.php
+index c00ee9d..74fa94e 100644
+--- a/app/Http/Controllers/HomeController.php
++++ b/app/Http/Controllers/HomeController.php
+@@ -8,12 +8,13 @@
+ class HomeController extends Controller
+ {
+     public function index(){
+-        $destinasiPopuler=Destinasi::orderByDesc('popularitas')->orderByDesc('rating')->take(2)->get();
++        $destinasiPopuler=Destinasi::aktif()->orderByDesc('popularitas')->orderByDesc('rating')->take(2)->get();
+ 
+         $user=User::find(session('id_user'));
+         $jumlahWishlist=$user->wishlist->count();
+         $sudahLogin=$user->email!==null;
++        $isAdmin=$user->isAdmin();
+         
+-        return view('home',compact('destinasiPopuler','jumlahWishlist','sudahLogin'));
++        return view('home',compact('destinasiPopuler','jumlahWishlist','sudahLogin','isAdmin'));
+     }
+ }
+diff --git a/app/Http/Controllers/LoginController.php b/app/Http/Controllers/LoginController.php
+index e7af6e7..66fc8d1 100644
+--- a/app/Http/Controllers/LoginController.php
++++ b/app/Http/Controllers/LoginController.php
+@@ -31,6 +31,8 @@ public function store(Request $request){
+         
+         session(['id_user'=>$user->id_user]);
+ 
++        if($user->isAdmin()) return redirect()->route('admin.dashboard')->with('pesan','Login berhasil.');
++
+         return redirect()->route('home')->with('pesan','Login berhasil.');
+     }
+ 
+diff --git a/app/Http/Controllers/WishlistController.php b/app/Http/Controllers/WishlistController.php
+index bf74fef..7666448 100644
+--- a/app/Http/Controllers/WishlistController.php
++++ b/app/Http/Controllers/WishlistController.php
+@@ -35,6 +35,8 @@ public function hapus(Request $request,Destinasi $destinasi){
+     public function toggle(Request $request,Destinasi $destinasi){
+         $user=User::find(session('id_user'));
+ 
++        if(!$destinasi->aktif && !$user->wishlist->contains($destinasi->id_destinasi)) abort(404);
++
+         if($user->wishlist->contains($destinasi->id_destinasi)){
+             $user->wishlist()->detach($destinasi->id_destinasi);
+             $pesan='Dihapus dari wishlist.';
+diff --git a/app/Http/Middleware/EnsureAdmin.php b/app/Http/Middleware/EnsureAdmin.php
+new file mode 100644
+index 0000000..3ace636
+--- /dev/null
++++ b/app/Http/Middleware/EnsureAdmin.php
+@@ -0,0 +1,19 @@
++<?php
++
++namespace App\Http\Middleware;
++
++use App\Models\User;
++use Closure;
++use Illuminate\Http\Request;
++
++class EnsureAdmin
++{
++    public function handle(Request $request, Closure $next){
++        $user=User::find(session('id_user'));
++
++        if(!$user || !$user->isAdmin())
++            return redirect()->route('login.form')->withErrors(['email'=>'Halaman ini hanya dapat diakses oleh admin.']);
++
++        return $next($request);
++    }
++}
+diff --git a/app/Models/Destinasi.php b/app/Models/Destinasi.php
+index ef1c4b5..a4acbcf 100644
+--- a/app/Models/Destinasi.php
++++ b/app/Models/Destinasi.php
+@@ -11,7 +11,17 @@ class Destinasi extends Model
+     protected $primaryKey='id_destinasi';
+     public $timestamps=false;
+     
+-    protected $fillable=['nama','harga_tiket','latitude','longitude','rating','popularitas','deskripsi'];
++    protected $fillable=['nama','harga_tiket','latitude','longitude','rating','popularitas','deskripsi','gambar','aktif'];
++
++    protected $casts=['aktif'=>'boolean'];
++
++    public function scopeAktif($query){
++        return $query->where('aktif',true);
++    }
++
++    public function wishlistPengguna(){
++        return $this->belongsToMany(User::class,'wishlist','id_destinasi','id_user');
++    }
+ 
+     public function kategori(){
+         return $this->belongsToMany(Kategori::class,'destinasi_kategori','id_destinasi','id_kategori');
+diff --git a/app/Models/User.php b/app/Models/User.php
+index 3885896..da6c9ee 100644
+--- a/app/Models/User.php
++++ b/app/Models/User.php
+@@ -10,7 +10,11 @@ class User extends Model
+     protected $primaryKey='id_user';
+     public $timestamps=false;
+     
+-    protected $fillable=['kode_sesi','email','password','waktu_dibuat'];
++    protected $fillable=['kode_sesi','email','password','peran','waktu_dibuat'];
++
++    public function isAdmin():bool{
++        return $this->peran==='admin';
++    }
+ 
+     public function wishlist(){
+         return $this->belongsToMany(Destinasi::class,'wishlist','id_user','id_destinasi');
+diff --git a/app/Services/SawService.php b/app/Services/SawService.php
+index de19942..0fd4a62 100644
+--- a/app/Services/SawService.php
++++ b/app/Services/SawService.php
+@@ -34,7 +34,7 @@ private function hitungFasilitas(Destinasi $destinasi,$idFasilitasDiinginkan):in
+ 
+     // bentuk matrix keputusan (xij) u/ seluruh destinasi
+     private function bentukMatriks(Pencarian $pencarian):array{
+-        $destinasiSemua=Destinasi::with('fasilitas')->get();
++        $destinasiSemua=Destinasi::aktif()->with('fasilitas')->get();
+         $idFasilitasDiinginkan=$pencarian->fasilitasPrioritas->pluck('id_fasilitas');
+ 
+         $matriks=[];
+diff --git a/bootstrap/app.php b/bootstrap/app.php
+index f2d1a6f..738ac64 100644
+--- a/bootstrap/app.php
++++ b/bootstrap/app.php
+@@ -13,6 +13,7 @@
+     ->withMiddleware(function (Middleware $middleware): void {
+         $middleware->trustProxies(at:'*');
+         $middleware->web(append: [\App\Http\Middleware\EnsureGuestSession::class]);
++        $middleware->alias(['admin'=>\App\Http\Middleware\EnsureAdmin::class]);
+     })
+     ->withExceptions(function (Exceptions $exceptions): void {
+         //
+diff --git a/database/migrations/2026_11_26_100000_add_peran_to_user_table.php b/database/migrations/2026_11_26_100000_add_peran_to_user_table.php
+new file mode 100644
+index 0000000..5bb29fc
+--- /dev/null
++++ b/database/migrations/2026_11_26_100000_add_peran_to_user_table.php
+@@ -0,0 +1,22 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('user', function (Blueprint $table) {
++            $table->enum('peran', ['pengguna', 'admin'])->default('pengguna')->after('password');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('user', function (Blueprint $table) {
++            $table->dropColumn('peran');
++        });
++    }
++};
+diff --git a/database/migrations/2026_11_26_100100_add_aktif_to_destinasi_table.php b/database/migrations/2026_11_26_100100_add_aktif_to_destinasi_table.php
+new file mode 100644
+index 0000000..c1f4637
+--- /dev/null
++++ b/database/migrations/2026_11_26_100100_add_aktif_to_destinasi_table.php
+@@ -0,0 +1,22 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('destinasi', function (Blueprint $table) {
++            $table->boolean('aktif')->default(true)->after('gambar');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('destinasi', function (Blueprint $table) {
++            $table->dropColumn('aktif');
++        });
++    }
++};
+diff --git a/database/seeders/AdminSeeder.php b/database/seeders/AdminSeeder.php
+new file mode 100644
+index 0000000..c228c34
+--- /dev/null
++++ b/database/seeders/AdminSeeder.php
+@@ -0,0 +1,26 @@
++<?php
++
++namespace Database\Seeders;
++
++use App\Models\User;
++use Illuminate\Database\Seeder;
++use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Str;
++
++class AdminSeeder extends Seeder
++{
++    public function run(): void {
++        $email=env('ADMIN_EMAIL','admin@singgah.id');
++        $password=env('ADMIN_PASSWORD');
++
++        if(!$password){
++            $this->command?->warn('ADMIN_PASSWORD belum diisi pada .env, akun admin tidak dibuat.');
++            return;
++        }
++
++        User::updateOrCreate(
++            ['email'=>$email],
++            ['kode_sesi'=>(string)Str::uuid(),'password'=>Hash::make($password),'peran'=>'admin']
++        );
++    }
++}
+diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
+index 374b2d5..896ce75 100644
+--- a/database/seeders/DatabaseSeeder.php
++++ b/database/seeders/DatabaseSeeder.php
+@@ -21,6 +21,7 @@ public function run(): void
+             KategoriSeeder::class,
+             FasilitasSeeder::class,
+             DestinasiSeeder::class,
++            AdminSeeder::class,
+         ]);
+     }
+ }
+diff --git a/resources/views/admin/bobot.blade.php b/resources/views/admin/bobot.blade.php
+new file mode 100644
+index 0000000..eaaacdb
+--- /dev/null
++++ b/resources/views/admin/bobot.blade.php
+@@ -0,0 +1,37 @@
++@extends('layouts.admin')
++
++@section('title','Bobot Default')
++@section('subtitle','Bobot yang digunakan ketika pengguna memilih Gunakan Rekomendasi Umum. Jumlah seluruh bobot harus 1.')
++
++@section('content')
++<form method="POST" action="{{ route('admin.bobot.update') }}" class="bg-white border border-gray-100 rounded-2xl p-5 lg:p-8 max-w-xl">
++    @csrf @method('PUT')
++    <div class="flex flex-col gap-4">
++        @foreach ($kriteriaList as $kriteria)
++            <div class="flex items-center gap-4">
++                <label for="bobot-{{ $kriteria->id_kriteria }}" class="w-32 text-sm font-semibold text-gray-700 capitalize">{{ $kriteria->nama_kriteria }}</label>
++                <span class="text-xs text-gray-500 w-16">{{ $kriteria->jenis }}</span>
++                <input id="bobot-{{ $kriteria->id_kriteria }}" name="bobot[{{ $kriteria->id_kriteria }}]" type="number" step="0.0001" min="0.0001" max="0.9999" required
++                       value="{{ old('bobot.' . $kriteria->id_kriteria, $bobot[$kriteria->id_kriteria] ?? '') }}" data-bobot
++                       class="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
++            </div>
++        @endforeach
++    </div>
++    <p class="mt-5 text-sm text-gray-600">Jumlah: <span id="total-bobot" class="font-semibold">-</span></p>
++    <button type="submit" class="mt-6 bg-primary text-white text-sm font-semibold rounded-xl px-5 py-3">Simpan Bobot</button>
++</form>
++<p class="mt-4 text-xs text-gray-500 max-w-xl">Perubahan berlaku untuk pencarian berikutnya. Riwayat pencarian sebelumnya tetap menggunakan bobot yang tersimpan saat pencarian dilakukan.</p>
++
++<script>
++    const isian = document.querySelectorAll('[data-bobot]');
++    const total = document.getElementById('total-bobot');
++    function hitungTotal() {
++        let jumlah = 0;
++        isian.forEach(el => jumlah += parseFloat(el.value) || 0);
++        total.textContent = jumlah.toFixed(4).replace('.', ',');
++        total.className = 'font-semibold ' + (Math.abs(jumlah - 1) <= 0.0001 ? 'text-primary' : 'text-red-600');
++    }
++    isian.forEach(el => el.addEventListener('input', hitungTotal));
++    hitungTotal();
++</script>
++@endsection
+diff --git a/resources/views/admin/dashboard.blade.php b/resources/views/admin/dashboard.blade.php
+new file mode 100644
+index 0000000..5915255
+--- /dev/null
++++ b/resources/views/admin/dashboard.blade.php
+@@ -0,0 +1,39 @@
++@extends('layouts.admin')
++
++@section('title','Dashboard')
++@section('subtitle','Ringkasan data yang dikelola pada sistem.')
++
++@section('content')
++@php($kartu = [
++    ['label' => 'Destinasi aktif', 'nilai' => $ringkasan['destinasiAktif'], 'route' => 'admin.destinasi.index'],
++    ['label' => 'Destinasi nonaktif', 'nilai' => $ringkasan['destinasiNonaktif'], 'route' => 'admin.destinasi.index'],
++    ['label' => 'Kategori', 'nilai' => $ringkasan['kategori'], 'route' => 'admin.kategori.index'],
++    ['label' => 'Fasilitas', 'nilai' => $ringkasan['fasilitas'], 'route' => 'admin.fasilitas.index'],
++    ['label' => 'Pengguna terdaftar', 'nilai' => $ringkasan['penggunaTerdaftar'], 'route' => null],
++    ['label' => 'Pencarian dengan hasil', 'nilai' => $ringkasan['pencarian'], 'route' => null],
++])
++<div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
++    @foreach ($kartu as $item)
++        @if ($item['route'])
++            <a href="{{ route($item['route']) }}" class="bg-white border border-gray-100 rounded-2xl p-5 hover:border-primary/40">
++        @else
++            <div class="bg-white border border-gray-100 rounded-2xl p-5">
++        @endif
++            <p class="text-sm text-gray-500">{{ $item['label'] }}</p>
++            <p class="mt-2 text-3xl font-heading font-bold text-gray-900">{{ $item['nilai'] }}</p>
++        @if ($item['route'])
++            </a>
++        @else
++            </div>
++        @endif
++    @endforeach
++</div>
++
++<div class="mt-6 bg-white border border-gray-100 rounded-2xl p-5">
++    <h2 class="font-heading font-bold text-gray-900">Akses cepat</h2>
++    <div class="mt-3 flex flex-wrap gap-2">
++        <a href="{{ route('admin.destinasi.create') }}" class="bg-primary text-white text-sm font-semibold rounded-xl px-4 py-2.5">Tambah Destinasi</a>
++        <a href="{{ route('admin.bobot.edit') }}" class="bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2.5">Ubah Bobot Default</a>
++    </div>
++</div>
++@endsection
+diff --git a/resources/views/admin/destinasi/form.blade.php b/resources/views/admin/destinasi/form.blade.php
+new file mode 100644
+index 0000000..c889a3f
+--- /dev/null
++++ b/resources/views/admin/destinasi/form.blade.php
+@@ -0,0 +1,86 @@
++@extends('layouts.admin')
++
++@section('title', $destinasi->exists ? 'Ubah Destinasi' : 'Tambah Destinasi')
++@section('subtitle','Nilai rating dan jumlah ulasan diambil dari Google Maps.')
++
++@section('content')
++@php($input = 'w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
++@php($label = 'block text-sm font-semibold text-gray-700 mb-1.5')
++<form method="POST" enctype="multipart/form-data"
++      action="{{ $destinasi->exists ? route('admin.destinasi.update', $destinasi) : route('admin.destinasi.store') }}"
++      class="bg-white border border-gray-100 rounded-2xl p-5 lg:p-8 max-w-4xl">
++    @csrf
++    @if ($destinasi->exists) @method('PUT') @endif
++
++    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
++        <div class="md:col-span-2">
++            <label for="nama" class="{{ $label }}">Nama destinasi</label>
++            <input id="nama" name="nama" type="text" required value="{{ old('nama', $destinasi->nama) }}" class="{{ $input }}">
++        </div>
++        <div>
++            <label for="harga_tiket" class="{{ $label }}">Harga tiket masuk (Rp)</label>
++            <input id="harga_tiket" name="harga_tiket" type="number" min="0" step="1" required value="{{ old('harga_tiket', $destinasi->harga_tiket) }}" class="{{ $input }}">
++            <p class="mt-1 text-xs text-gray-500">Isi 0 untuk destinasi gratis.</p>
++        </div>
++        <div>
++            <label for="rating" class="{{ $label }}">Rating</label>
++            <input id="rating" name="rating" type="number" min="0" max="5" step="0.1" required value="{{ old('rating', $destinasi->rating) }}" class="{{ $input }}">
++        </div>
++        <div>
++            <label for="latitude" class="{{ $label }}">Latitude</label>
++            <input id="latitude" name="latitude" type="number" step="any" required value="{{ old('latitude', $destinasi->latitude) }}" placeholder="-8.7183" class="{{ $input }}">
++        </div>
++        <div>
++            <label for="longitude" class="{{ $label }}">Longitude</label>
++            <input id="longitude" name="longitude" type="number" step="any" required value="{{ old('longitude', $destinasi->longitude) }}" placeholder="115.1686" class="{{ $input }}">
++        </div>
++        <div>
++            <label for="popularitas" class="{{ $label }}">Jumlah ulasan</label>
++            <input id="popularitas" name="popularitas" type="number" min="0" step="1" required value="{{ old('popularitas', $destinasi->popularitas !== null ? (int) $destinasi->popularitas : null) }}" class="{{ $input }}">
++            <p class="mt-1 text-xs text-gray-500">Diolah menjadi nilai popularitas ln(1 + jumlah ulasan).</p>
++        </div>
++        <div>
++            <label for="gambar" class="{{ $label }}">Foto {{ $destinasi->exists ? '(kosongkan bila tidak diganti)' : '' }}</label>
++            <input id="gambar" name="gambar" type="file" accept="image/jpeg,image/png,image/webp" {{ $destinasi->exists ? '' : 'required' }}
++                   class="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold">
++            <p class="mt-1 text-xs text-gray-500">JPG, PNG, atau WebP, maksimal 2 MB.</p>
++            @if ($destinasi->gambar)
++                <img src="{{ asset('storage/destinasi/' . $destinasi->gambar) }}" alt="" class="mt-3 w-40 h-28 rounded-xl object-cover">
++            @endif
++        </div>
++        <div class="md:col-span-2">
++            <label for="deskripsi" class="{{ $label }}">Deskripsi singkat</label>
++            <textarea id="deskripsi" name="deskripsi" rows="4" required class="{{ $input }}">{{ old('deskripsi', $destinasi->deskripsi) }}</textarea>
++        </div>
++        <div>
++            <p class="{{ $label }}">Kategori</p>
++            <div class="flex flex-wrap gap-2">
++                @foreach ($kategoriList as $kategori)
++                    <label class="flex items-center gap-2 bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-sm">
++                        <input type="checkbox" name="kategori[]" value="{{ $kategori->id_kategori }}" class="accent-primary"
++                               {{ in_array($kategori->id_kategori, $kategoriTerpilih) ? 'checked' : '' }}>
++                        {{ $kategori->nama_kategori }}
++                    </label>
++                @endforeach
++            </div>
++        </div>
++        <div>
++            <p class="{{ $label }}">Fasilitas</p>
++            <div class="flex flex-wrap gap-2">
++                @foreach ($fasilitasList as $fasilitas)
++                    <label class="flex items-center gap-2 bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-sm">
++                        <input type="checkbox" name="fasilitas[]" value="{{ $fasilitas->id_fasilitas }}" class="accent-primary"
++                               {{ in_array($fasilitas->id_fasilitas, $fasilitasTerpilih) ? 'checked' : '' }}>
++                        {{ $fasilitas->nama_fasilitas }}
++                    </label>
++                @endforeach
++            </div>
++        </div>
++    </div>
++
++    <div class="mt-8 flex gap-3">
++        <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-5 py-3">Simpan</button>
++        <a href="{{ route('admin.destinasi.index') }}" class="bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-5 py-3">Batal</a>
++    </div>
++</form>
++@endsection
+diff --git a/resources/views/admin/destinasi/index.blade.php b/resources/views/admin/destinasi/index.blade.php
+new file mode 100644
+index 0000000..439d173
+--- /dev/null
++++ b/resources/views/admin/destinasi/index.blade.php
+@@ -0,0 +1,70 @@
++@extends('layouts.admin')
++
++@section('title','Destinasi')
++@section('subtitle','Kelola data destinasi yang menjadi alternatif rekomendasi.')
++
++@section('content')
++<div class="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
++    <form method="GET" action="{{ route('admin.destinasi.index') }}" class="flex gap-2 w-full sm:max-w-sm">
++        <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nama destinasi"
++               class="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
++        <button type="submit" class="bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4">Cari</button>
++    </form>
++    <a href="{{ route('admin.destinasi.create') }}" class="bg-primary text-white text-sm font-semibold rounded-xl px-4 py-2.5 text-center">Tambah Destinasi</a>
++</div>
++
++<div class="mt-5 bg-white border border-gray-100 rounded-2xl overflow-x-auto">
++    <table class="w-full min-w-[820px] text-sm">
++        <thead class="bg-slate-50 text-left text-gray-500">
++            <tr>
++                <th class="px-4 py-3 font-semibold">Destinasi</th>
++                <th class="px-4 py-3 font-semibold">Kategori</th>
++                <th class="px-4 py-3 font-semibold text-right">Harga Tiket</th>
++                <th class="px-4 py-3 font-semibold text-right">Rating</th>
++                <th class="px-4 py-3 font-semibold text-right">Ulasan</th>
++                <th class="px-4 py-3 font-semibold">Status</th>
++                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
++            </tr>
++        </thead>
++        <tbody class="divide-y divide-gray-100">
++            @forelse ($destinasiList as $destinasi)
++                <tr class="{{ $destinasi->aktif ? '' : 'bg-slate-50/60 text-gray-500' }}">
++                    <td class="px-4 py-3">
++                        <div class="flex items-center gap-3">
++                            @if ($destinasi->gambar)
++                                <img src="{{ asset('storage/destinasi/' . $destinasi->gambar) }}" alt="" class="w-12 h-12 rounded-lg object-cover shrink-0">
++                            @else
++                                <div class="w-12 h-12 rounded-lg bg-slate-200 shrink-0"></div>
++                            @endif
++                            <span class="font-medium text-gray-900">{{ $destinasi->nama }}</span>
++                        </div>
++                    </td>
++                    <td class="px-4 py-3">{{ $destinasi->kategori->pluck('nama_kategori')->join(', ') }}</td>
++                    <td class="px-4 py-3 text-right">{{ $destinasi->harga_tiket == 0 ? 'Gratis' : 'Rp' . number_format($destinasi->harga_tiket, 0, ',', '.') }}</td>
++                    <td class="px-4 py-3 text-right">{{ number_format($destinasi->rating, 1, ',', '.') }}</td>
++                    <td class="px-4 py-3 text-right">{{ number_format($destinasi->popularitas, 0, ',', '.') }}</td>
++                    <td class="px-4 py-3">
++                        <span class="text-xs font-semibold rounded-full px-2.5 py-1 {{ $destinasi->aktif ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-gray-600' }}">{{ $destinasi->aktif ? 'Aktif' : 'Nonaktif' }}</span>
++                    </td>
++                    <td class="px-4 py-3">
++                        <div class="flex justify-end gap-2">
++                            <a href="{{ route('admin.destinasi.edit', $destinasi) }}" class="text-secondary font-semibold">Ubah</a>
++                            <form method="POST" action="{{ route('admin.destinasi.status', $destinasi) }}"
++                                  onsubmit="return confirm('{{ $destinasi->aktif ? 'Nonaktifkan destinasi ini? Destinasi tidak akan muncul lagi pada pencarian dan akan dihapus dari wishlist pengguna.' : 'Aktifkan kembali destinasi ini?' }}')">
++                                @csrf @method('PATCH')
++                                <button type="submit" class="text-gray-600 font-semibold">{{ $destinasi->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button>
++                            </form>
++                            <form method="POST" action="{{ route('admin.destinasi.destroy', $destinasi) }}" onsubmit="return confirm('Hapus destinasi ini secara permanen?')">
++                                @csrf @method('DELETE')
++                                <button type="submit" class="text-red-600 font-semibold">Hapus</button>
++                            </form>
++                        </div>
++                    </td>
++                </tr>
++            @empty
++                <tr><td colspan="7" class="px-4 py-8 text-center text-gray-500">Destinasi tidak ditemukan.</td></tr>
++            @endforelse
++        </tbody>
++    </table>
++</div>
++@endsection
+diff --git a/resources/views/admin/fasilitas.blade.php b/resources/views/admin/fasilitas.blade.php
+new file mode 100644
+index 0000000..1d79952
+--- /dev/null
++++ b/resources/views/admin/fasilitas.blade.php
+@@ -0,0 +1,11 @@
++@extends('layouts.admin')
++
++@section('title','Fasilitas')
++@section('subtitle','Fasilitas menjadi pilihan fasilitas prioritas dan dasar nilai kriteria fasilitas.')
++
++@section('content')
++    @include('admin.partials.daftar-master', [
++        'items' => $fasilitasList, 'kolom' => 'nama_fasilitas', 'label' => 'Fasilitas',
++        'routeStore' => 'admin.fasilitas.store', 'routeUpdate' => 'admin.fasilitas.update', 'routeDestroy' => 'admin.fasilitas.destroy',
++    ])
++@endsection
+diff --git a/resources/views/admin/kategori.blade.php b/resources/views/admin/kategori.blade.php
+new file mode 100644
+index 0000000..355dbe6
+--- /dev/null
++++ b/resources/views/admin/kategori.blade.php
+@@ -0,0 +1,11 @@
++@extends('layouts.admin')
++
++@section('title','Kategori')
++@section('subtitle','Kategori digunakan untuk menyaring destinasi pada halaman Daftar Destinasi.')
++
++@section('content')
++    @include('admin.partials.daftar-master', [
++        'items' => $kategoriList, 'kolom' => 'nama_kategori', 'label' => 'Kategori',
++        'routeStore' => 'admin.kategori.store', 'routeUpdate' => 'admin.kategori.update', 'routeDestroy' => 'admin.kategori.destroy',
++    ])
++@endsection
+diff --git a/resources/views/admin/partials/daftar-master.blade.php b/resources/views/admin/partials/daftar-master.blade.php
+new file mode 100644
+index 0000000..ac18fb5
+--- /dev/null
++++ b/resources/views/admin/partials/daftar-master.blade.php
+@@ -0,0 +1,29 @@
++{{-- Daftar data master sederhana (kategori atau fasilitas) dengan tambah, ubah, dan hapus --}}
++@php($input = 'flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
++<form method="POST" action="{{ route($routeStore) }}" class="bg-white border border-gray-100 rounded-2xl p-5 flex gap-2 max-w-2xl">
++    @csrf
++    <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}">
++    <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-4">Tambah</button>
++</form>
++
++<div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 max-w-2xl">
++    @forelse ($items as $item)
++        <div class="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
++            <form method="POST" action="{{ route($routeUpdate, $item) }}" class="flex gap-2 flex-1">
++                @csrf @method('PUT')
++                <input type="text" name="{{ $kolom }}" required maxlength="100" value="{{ $item->$kolom }}" class="{{ $input }}">
++                <button type="submit" class="text-secondary text-sm font-semibold px-2">Simpan</button>
++            </form>
++            <div class="flex items-center justify-between sm:justify-end gap-4">
++                <span class="text-xs text-gray-500">{{ $item->destinasi_count }} destinasi</span>
++                <form method="POST" action="{{ route($routeDestroy, $item) }}"
++                      onsubmit="return confirm('Hapus {{ strtolower($label) }} “{{ $item->$kolom }}”? {{ $item->destinasi_count > 0 ? 'Data ini juga akan dilepas dari ' . $item->destinasi_count . ' destinasi.' : '' }}')">
++                    @csrf @method('DELETE')
++                    <button type="submit" class="text-red-600 text-sm font-semibold">Hapus</button>
++                </form>
++            </div>
++        </div>
++    @empty
++        <p class="p-6 text-center text-sm text-gray-500">Belum ada data.</p>
++    @endforelse
++</div>
+diff --git a/resources/views/home.blade.php b/resources/views/home.blade.php
+index 1744296..1794044 100644
+--- a/resources/views/home.blade.php
++++ b/resources/views/home.blade.php
+@@ -34,6 +34,11 @@ class="min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-white text-[10p
+                             @endif
+                         </a>
+ 
++                        @if ($isAdmin)
++                            <a href="{{ route('admin.dashboard') }}"
++                                class="block px-4 py-3 text-sm text-secondary font-medium hover:bg-secondary/5 border-t border-gray-100">Dashboard Admin</a>
++                        @endif
++
+                         @if ($sudahLogin)
+                             <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-100">
+                                 @csrf
+diff --git a/resources/views/layouts/admin.blade.php b/resources/views/layouts/admin.blade.php
+new file mode 100644
+index 0000000..33928e4
+--- /dev/null
++++ b/resources/views/layouts/admin.blade.php
+@@ -0,0 +1,94 @@
++<!DOCTYPE html>
++<html lang="id">
++<head>
++    <meta charset="UTF-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1.0">
++    <title>Admin Singgah | @yield('title','Dashboard')</title>
++    @php($versiIkon = @filemtime(public_path('brand/logo.png')) ?: 1)
++    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('brand/favicon-32.png') }}?v={{ $versiIkon }}">
++    <link rel="preconnect" href="https://fonts.googleapis.com">
++    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
++    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
++    @vite(['resources/css/app.css','resources/js/app.js'])
++</head>
++<body class="bg-background font-body text-gray-900">
++@php($menu = [
++    ['route' => 'admin.dashboard', 'aktif' => 'admin.dashboard', 'label' => 'Dashboard'],
++    ['route' => 'admin.destinasi.index', 'aktif' => 'admin.destinasi.*', 'label' => 'Destinasi'],
++    ['route' => 'admin.kategori.index', 'aktif' => 'admin.kategori.*', 'label' => 'Kategori'],
++    ['route' => 'admin.fasilitas.index', 'aktif' => 'admin.fasilitas.*', 'label' => 'Fasilitas'],
++    ['route' => 'admin.bobot.edit', 'aktif' => 'admin.bobot.*', 'label' => 'Bobot Default'],
++])
++<div class="min-h-screen lg:flex">
++    {{-- Sidebar (desktop) --}}
++    <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-gray-100 px-5 py-6">
++        <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-2">
++            <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-8 h-8">
++            <span class="font-brand text-xl text-gray-900">Singgah</span>
++            <span class="ml-1 text-[11px] font-bold uppercase tracking-wider text-secondary bg-secondary/10 rounded-md px-1.5 py-0.5">Admin</span>
++        </a>
++        <nav class="mt-8 flex flex-col gap-1">
++            @foreach ($menu as $item)
++                <a href="{{ route($item['route']) }}"
++                   class="px-3 py-2.5 rounded-xl text-sm font-medium {{ request()->routeIs($item['aktif']) ? 'bg-primary/10 text-primary' : 'text-gray-600 hover:bg-gray-50' }}">{{ $item['label'] }}</a>
++            @endforeach
++        </nav>
++        <div class="mt-auto flex flex-col gap-1">
++            <a href="{{ route('home') }}" class="px-3 py-2.5 rounded-xl text-sm text-gray-600 hover:bg-gray-50">Lihat Situs</a>
++            <form method="POST" action="{{ route('logout') }}">
++                @csrf
++                <button type="submit" class="w-full text-left px-3 py-2.5 rounded-xl text-sm text-red-600 hover:bg-red-50">Logout</button>
++            </form>
++        </div>
++    </aside>
++
++    {{-- Top bar (mobile) --}}
++    <header class="lg:hidden bg-white border-b border-gray-100">
++        <div class="flex items-center justify-between px-4 py-3">
++            <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
++                <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-7 h-7">
++                <span class="font-brand text-lg text-gray-900">Singgah</span>
++                <span class="text-[10px] font-bold uppercase tracking-wider text-secondary bg-secondary/10 rounded-md px-1.5 py-0.5">Admin</span>
++            </a>
++            <form method="POST" action="{{ route('logout') }}">
++                @csrf
++                <button type="submit" class="text-sm text-red-600 font-medium">Logout</button>
++            </form>
++        </div>
++        <nav class="flex gap-2 overflow-x-auto px-4 pb-3">
++            @foreach ($menu as $item)
++                <a href="{{ route($item['route']) }}"
++                   class="shrink-0 px-3 py-1.5 rounded-full text-sm {{ request()->routeIs($item['aktif']) ? 'bg-primary text-white' : 'bg-slate-100 text-gray-600' }}">{{ $item['label'] }}</a>
++            @endforeach
++        </nav>
++    </header>
++
++    <main class="flex-1 min-w-0 px-4 py-6 lg:px-10 lg:py-8">
++        <h1 class="text-2xl lg:text-[28px] font-heading font-bold text-gray-900">@yield('title')</h1>
++        @hasSection('subtitle')
++            <p class="mt-1 text-sm text-gray-500">@yield('subtitle')</p>
++        @endif
++
++        @if (session('pesan'))
++            <div class="mt-5 flex items-center gap-2 bg-primary/10 text-primary text-sm font-medium rounded-lg px-4 py-3">
++                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M20 6 9 17l-5-5"/></svg>
++                {{ session('pesan') }}
++            </div>
++        @endif
++        @if ($errors->any())
++            <div class="mt-5 bg-red-50 text-red-600 text-sm font-medium rounded-lg px-4 py-3">
++                <ul class="list-disc pl-5 space-y-0.5">
++                    @foreach ($errors->all() as $error)
++                        <li>{{ $error }}</li>
++                    @endforeach
++                </ul>
++            </div>
++        @endif
++
++        <div class="mt-6">
++            @yield('content')
++        </div>
++    </main>
++</div>
++</body>
++</html>
+diff --git a/routes/web.php b/routes/web.php
+index b366362..f2e9104 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -44,4 +44,29 @@
+ 
+ Route::get('/akun',[AkunController::class,'index'])->name('akun.index');
+ Route::put('/akun',[AkunController::class,'update'])->name('akun.update');
+-Route::get('/akun/riwayat/{pencarian}',[AkunController::class,'bukaRiwayat'])->name('akun.riwayat.buka');
+\ No newline at end of file
++Route::get('/akun/riwayat/{pencarian}',[AkunController::class,'bukaRiwayat'])->name('akun.riwayat.buka');
++
++Route::prefix('admin')->name('admin.')->middleware('admin')->group(function(){
++    Route::get('/',[\App\Http\Controllers\Admin\DashboardController::class,'index'])->name('dashboard');
++
++    Route::get('/destinasi',[\App\Http\Controllers\Admin\DestinasiController::class,'index'])->name('destinasi.index');
++    Route::get('/destinasi/tambah',[\App\Http\Controllers\Admin\DestinasiController::class,'create'])->name('destinasi.create');
++    Route::post('/destinasi',[\App\Http\Controllers\Admin\DestinasiController::class,'store'])->name('destinasi.store');
++    Route::get('/destinasi/{destinasi}/ubah',[\App\Http\Controllers\Admin\DestinasiController::class,'edit'])->name('destinasi.edit');
++    Route::put('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'update'])->name('destinasi.update');
++    Route::patch('/destinasi/{destinasi}/status',[\App\Http\Controllers\Admin\DestinasiController::class,'status'])->name('destinasi.status');
++    Route::delete('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'destroy'])->name('destinasi.destroy');
++
++    Route::get('/kategori',[\App\Http\Controllers\Admin\KategoriController::class,'index'])->name('kategori.index');
++    Route::post('/kategori',[\App\Http\Controllers\Admin\KategoriController::class,'store'])->name('kategori.store');
++    Route::put('/kategori/{kategori}',[\App\Http\Controllers\Admin\KategoriController::class,'update'])->name('kategori.update');
++    Route::delete('/kategori/{kategori}',[\App\Http\Controllers\Admin\KategoriController::class,'destroy'])->name('kategori.destroy');
++
++    Route::get('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'index'])->name('fasilitas.index');
++    Route::post('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'store'])->name('fasilitas.store');
++    Route::put('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'update'])->name('fasilitas.update');
++    Route::delete('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'destroy'])->name('fasilitas.destroy');
++
++    Route::get('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'edit'])->name('bobot.edit');
++    Route::put('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'update'])->name('bobot.update');
++});

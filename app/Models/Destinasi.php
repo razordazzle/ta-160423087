@@ -11,7 +11,17 @@ class Destinasi extends Model
     protected $primaryKey='id_destinasi';
     public $timestamps=false;
     
-    protected $fillable=['nama','harga_tiket','latitude','longitude','rating','popularitas','deskripsi'];
+    protected $fillable=['nama','harga_tiket','latitude','longitude','rating','popularitas','deskripsi','gambar','aktif'];
+
+    protected $casts=['aktif'=>'boolean'];
+
+    public function scopeAktif($query){
+        return $query->where('aktif',true);
+    }
+
+    public function wishlistPengguna(){
+        return $this->belongsToMany(User::class,'wishlist','id_destinasi','id_user');
+    }
 
     public function kategori(){
         return $this->belongsToMany(Kategori::class,'destinasi_kategori','id_destinasi','id_kategori');

@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             KategoriSeeder::class,
             FasilitasSeeder::class,
             DestinasiSeeder::class,
+            AdminSeeder::class,
         ]);
     }
 }

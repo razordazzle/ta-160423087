@@ -45,3 +45,28 @@ Route::post('/logout',[LoginController::class,'logout'])->name('logout');
 Route::get('/akun',[AkunController::class,'index'])->name('akun.index');
 Route::put('/akun',[AkunController::class,'update'])->name('akun.update');
 Route::get('/akun/riwayat/{pencarian}',[AkunController::class,'bukaRiwayat'])->name('akun.riwayat.buka');
+
+Route::prefix('admin')->name('admin.')->middleware('admin')->group(function(){
+    Route::get('/',[\App\Http\Controllers\Admin\DashboardController::class,'index'])->name('dashboard');
+
+    Route::get('/destinasi',[\App\Http\Controllers\Admin\DestinasiController::class,'index'])->name('destinasi.index');
+    Route::get('/destinasi/tambah',[\App\Http\Controllers\Admin\DestinasiController::class,'create'])->name('destinasi.create');
+    Route::post('/destinasi',[\App\Http\Controllers\Admin\DestinasiController::class,'store'])->name('destinasi.store');
+    Route::get('/destinasi/{destinasi}/ubah',[\App\Http\Controllers\Admin\DestinasiController::class,'edit'])->name('destinasi.edit');
+    Route::put('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'update'])->name('destinasi.update');
+    Route::patch('/destinasi/{destinasi}/status',[\App\Http\Controllers\Admin\DestinasiController::class,'status'])->name('destinasi.status');
+    Route::delete('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'destroy'])->name('destinasi.destroy');
+
+    Route::get('/kategori',[\App\Http\Controllers\Admin\KategoriController::class,'index'])->name('kategori.index');
+    Route::post('/kategori',[\App\Http\Controllers\Admin\KategoriController::class,'store'])->name('kategori.store');
+    Route::put('/kategori/{kategori}',[\App\Http\Controllers\Admin\KategoriController::class,'update'])->name('kategori.update');
+    Route::delete('/kategori/{kategori}',[\App\Http\Controllers\Admin\KategoriController::class,'destroy'])->name('kategori.destroy');
+
+    Route::get('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'index'])->name('fasilitas.index');
+    Route::post('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'store'])->name('fasilitas.store');
+    Route::put('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'update'])->name('fasilitas.update');
+    Route::delete('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'destroy'])->name('fasilitas.destroy');
+
+    Route::get('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'edit'])->name('bobot.edit');
+    Route::put('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'update'])->name('bobot.update');
+});

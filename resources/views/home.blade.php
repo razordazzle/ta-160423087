@@ -34,6 +34,11 @@
                             @endif
                         </a>
 
+                        @if ($isAdmin)
+                            <a href="{{ route('admin.dashboard') }}"
+                                class="block px-4 py-3 text-sm text-secondary font-medium hover:bg-secondary/5 border-t border-gray-100">Dashboard Admin</a>
+                        @endif
+
                         @if ($sudahLogin)
                             <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-100">
                                 @csrf

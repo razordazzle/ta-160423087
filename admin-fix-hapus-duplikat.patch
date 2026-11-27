@@ -1,0 +1,53 @@
+diff --git a/app/Http/Controllers/Admin/DestinasiController.php b/app/Http/Controllers/Admin/DestinasiController.php
+index effe326..2ed512b 100644
+--- a/app/Http/Controllers/Admin/DestinasiController.php
++++ b/app/Http/Controllers/Admin/DestinasiController.php
+@@ -7,7 +7,9 @@
+ use App\Models\Fasilitas;
+ use App\Models\Kategori;
+ use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Storage;
++use Illuminate\Validation\Rule;
+ 
+ class DestinasiController extends Controller
+ {
+@@ -69,11 +71,16 @@ public function destroy(Destinasi $destinasi){
+         if($destinasi->hasilRekomendasi()->exists())
+             return back()->withErrors(['hapus'=>'Destinasi sudah tercatat pada riwayat rekomendasi pengguna sehingga tidak dapat dihapus. Nonaktifkan destinasi ini sebagai gantinya.']);
+ 
+-        $destinasi->kategori()->detach();
+-        $destinasi->fasilitas()->detach();
+-        $destinasi->wishlistPengguna()->detach();
+-        $this->hapusGambar($destinasi->gambar);
+-        $destinasi->delete();
++        $gambar=$destinasi->gambar;
++
++        DB::transaction(function() use ($destinasi){
++            $destinasi->kategori()->detach();
++            $destinasi->fasilitas()->detach();
++            $destinasi->wishlistPengguna()->detach();
++            $destinasi->delete();
++        });
++
++        $this->hapusGambar($gambar);
+ 
+         return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil dihapus.');
+     }
+@@ -89,7 +96,7 @@ private function form(Destinasi $destinasi){
+ 
+     private function validasi(Request $request,?Destinasi $destinasi=null):array{
+         $data=$request->validate([
+-            'nama'=>'required|string|max:255',
++            'nama'=>['required','string','max:255',Rule::unique('destinasi','nama')->ignore($destinasi?->id_destinasi,'id_destinasi')],
+             'harga_tiket'=>'required|integer|min:0',
+             'latitude'=>'required|numeric|between:-8.9,-8.05',
+             'longitude'=>'required|numeric|between:114.4,115.75',
+@@ -105,6 +112,7 @@ private function validasi(Request $request,?Destinasi $destinasi=null):array{
+             'latitude.between'=>'Latitude harus berada di wilayah Bali (-8,9 sampai -8,05).',
+             'longitude.between'=>'Longitude harus berada di wilayah Bali (114,4 sampai 115,75).',
+             'kategori.required'=>'Pilih minimal satu kategori.',
++            'nama.unique'=>'Destinasi dengan nama tersebut sudah ada.',
+         ]);
+ 
+         unset($data['gambar'],$data['kategori'],$data['fasilitas']);
