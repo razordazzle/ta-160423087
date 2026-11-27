@@ -42,26 +42,47 @@
         </div>
     </aside>
 
-    {{-- Top bar (mobile) --}}
-    <header class="lg:hidden bg-white border-b border-gray-100">
-        <div class="flex items-center justify-between px-4 py-3">
+    {{-- Top bar dan menu hamburger (mobile) --}}
+    <header class="lg:hidden sticky top-0 z-30 bg-white border-b border-gray-100">
+        <div class="flex items-center gap-3 px-4 py-3">
+            <button type="button" id="tombol-menu" aria-label="Buka menu" aria-expanded="false" aria-controls="menu-admin"
+                    class="w-10 h-10 -ml-2 flex items-center justify-center rounded-xl text-gray-700 hover:bg-gray-50">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="w-6 h-6"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
                 <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-7 h-7">
                 <span class="font-brand text-lg text-gray-900">Singgah</span>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-secondary bg-secondary/10 rounded-md px-1.5 py-0.5">Admin</span>
             </a>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="text-sm text-red-600 font-medium">Logout</button>
-            </form>
         </div>
-        <nav class="flex gap-2 overflow-x-auto px-4 pb-3">
+    </header>
+
+    <div id="latar-menu" class="lg:hidden fixed inset-0 z-40 bg-black/40 hidden"></div>
+    <aside id="menu-admin" aria-label="Menu admin"
+           class="lg:hidden fixed inset-y-0 left-0 z-50 w-72 max-w-[85%] bg-white px-5 py-6 flex flex-col -translate-x-full transition-transform duration-200">
+        <div class="flex items-center justify-between">
+            <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-2">
+                <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-8 h-8">
+                <span class="font-brand text-xl text-gray-900">Singgah</span>
+            </a>
+            <button type="button" id="tutup-menu" aria-label="Tutup menu" class="w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-50">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="w-5 h-5"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+        <nav class="mt-8 flex flex-col gap-1">
             @foreach ($menu as $item)
                 <a href="{{ route($item['route']) }}"
-                   class="shrink-0 px-3 py-1.5 rounded-full text-sm {{ request()->routeIs($item['aktif']) ? 'bg-primary text-white' : 'bg-slate-100 text-gray-600' }}">{{ $item['label'] }}</a>
+                   class="px-3 py-3 rounded-xl text-sm font-medium {{ request()->routeIs($item['aktif']) ? 'bg-primary/10 text-primary' : 'text-gray-600 hover:bg-gray-50' }}">{{ $item['label'] }}</a>
             @endforeach
         </nav>
-    </header>
+        <div class="mt-auto flex flex-col gap-1">
+            <a href="{{ route('home') }}" class="px-3 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-50">Lihat Situs</a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="w-full text-left px-3 py-3 rounded-xl text-sm text-red-600 hover:bg-red-50">Logout</button>
+            </form>
+        </div>
+    </aside>
 
     <main class="flex-1 min-w-0 px-4 py-6 lg:px-10 lg:py-8">
         <h1 class="text-2xl lg:text-[28px] font-heading font-bold text-gray-900">@yield('title')</h1>
@@ -90,5 +111,22 @@
         </div>
     </main>
 </div>
+<script>
+    (() => {
+        const menu = document.getElementById('menu-admin');
+        const latar = document.getElementById('latar-menu');
+        const tombol = document.getElementById('tombol-menu');
+        const atur = (buka) => {
+            menu.classList.toggle('-translate-x-full', !buka);
+            latar.classList.toggle('hidden', !buka);
+            tombol.setAttribute('aria-expanded', buka);
+            document.body.classList.toggle('overflow-hidden', buka);
+        };
+        tombol.addEventListener('click', () => atur(true));
+        document.getElementById('tutup-menu').addEventListener('click', () => atur(false));
+        latar.addEventListener('click', () => atur(false));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') atur(false); });
+    })();
+</script>
 </body>
 </html>
