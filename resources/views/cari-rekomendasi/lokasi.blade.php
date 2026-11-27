@@ -78,25 +78,28 @@
         </form>
     </div>
     <script>
-        var input=document.getElementById('lokasi_awal');
-        var kotak=document.getElementById('saran-lokasi');
-        var daftar=document.getElementById('daftar-saran');
-        var templateItem=document.getElementById('tpl-saran');
-        var inputPlaceId=document.getElementById('place_id');
-        var urlSaran="{{ route('cari-rekomendasi.lokasi.saran',[],false) }}";
+        var input=document.getElementById('lokasi_awal'); // tempat user ngetik lokasi
+        var kotak=document.getElementById('saran-lokasi'); // dropdown saran
+        var daftar=document.getElementById('daftar-saran'); // list saran
+        var templateItem=document.getElementById('tpl-saran'); // template satu baris saran
+        var inputPlaceId=document.getElementById('place_id'); // hidden input utk nyimpen place_id
+        var urlSaran="{{ route('cari-rekomendasi.lokasi.saran',[],false) }}"; // alamat server utk req saran
 
         var timer=null; // debounce
         var permintaan=null; // AbortController utk req yg lg jalan
 
+        // hide dropdown saran
         function tutup(){
             kotak.classList.add('hidden');
         }
         
+        // stop timer yg msh nunggu, cancel req ke server yg blm selse
         function batalkan(){
             clearTimeout(timer);
             if(permintaan) permintaan.abort();
         }
 
+        // pas user pilih saran
         function pilih(saran){
             batalkan();
             input.value=saran.utama;
@@ -104,6 +107,7 @@
             tutup();
         }
 
+        // show daftar saran
         function tampilkan(hasil){
             daftar.innerHTML='';
             if(hasil.length===0){
@@ -122,6 +126,7 @@
             kotak.classList.remove('hidden');
         }
 
+        // req saran ke server
         function cari(q){
             permintaan=new AbortController();
 

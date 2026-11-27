@@ -13,10 +13,10 @@ class AkunController extends Controller{
         $sudahLogin=$user->email!==null;
 
         $riwayat=Pencarian::where('id_user',$user->id_user)
-            ->whereHas('hasilRekomendasi')
-            ->with('hasilRekomendasi')
-            ->orderByDesc('id_pencarian')
-            ->take(20)
+            ->whereHas('hasilRekomendasi') // cm pencarian yg udh punya hasil
+            ->with('hasilRekomendasi') // ambil hasilnya jg
+            ->orderByDesc('id_pencarian') // terbaru di atas
+            ->take(20) // max 20
             ->get();
 
         foreach($riwayat as $pencarian){
@@ -50,7 +50,7 @@ class AkunController extends Controller{
     }
 
     public function bukaRiwayat(Pencarian $pencarian){
-        abort_unless($pencarian->id_user===session('id_user'),404);
+        abort_unless($pencarian->id_user===session('id_user'),404); // hrs milik sndiri
         abort_unless($pencarian->hasilRekomendasi()->exists(),404);
 
         session(['id_pencarian'=>$pencarian->id_pencarian]);

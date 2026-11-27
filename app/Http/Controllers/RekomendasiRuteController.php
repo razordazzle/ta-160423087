@@ -13,7 +13,7 @@ class RekomendasiRuteController extends Controller
         $wishlistItems=$user->wishlist;
 
         if($wishlistItems->isEmpty())
-            return redirect()->route('wishlist.index')->with('pesan','Wishlist Anda masihg kosong.');
+            return redirect()->route('wishlist.index')->with('pesan','Wishlist Anda masih kosong.');
 
         $pencarian=Pencarian::where('id_user',$user->id_user)->latest('waktu_pencarian')->first();
 

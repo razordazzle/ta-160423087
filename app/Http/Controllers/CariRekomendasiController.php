@@ -62,7 +62,7 @@ class CariRekomendasiController extends Controller
 
         if($request->pilihan==='personal') return redirect()->route('cari-rekomendasi.fasilitas');
 
-        // pilihan default: lgsg hitung ahp (bobot default) + saw, tanpa input tambahan
+        // pilihan default: lgsg bobot default + saw, tanpa input tambahan
         $pencarian=Pencarian::find(session('id_pencarian'));
         
         $bobotDefault=\App\Models\BobotDefault::orderBy('id_kriteria')->pluck('nilai_bobot','id_kriteria');
