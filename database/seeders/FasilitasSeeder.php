@@ -12,9 +12,9 @@ class FasilitasSeeder extends Seeder
      */
     public function run(): void
     {
-        $data=['Toilet','Mushola','Parkir','Warung Makan','Area Foto','WiFi'];
-        foreach($data as $nama){
-            Fasilitas::create(['nama_fasilitas'=>$nama]);
+        $data=['Toilet'=>'toilet','Mushola'=>'mushola','Parkir'=>'parkir','Warung Makan'=>'warung','Area Foto'=>'foto','WiFi'=>'wifi'];
+        foreach($data as $nama=>$ikon){
+            Fasilitas::create(['nama_fasilitas'=>$nama,'ikon'=>$ikon]);
         }
     }
 }

@@ -15,13 +15,19 @@ class FasilitasController extends Controller
     }
 
     public function store(Request $request){
-        $data=$request->validate(['nama_fasilitas'=>'required|string|max:100|unique:fasilitas,nama_fasilitas']);
+        $data=$request->validate([
+            'nama_fasilitas'=>'required|string|max:100|unique:fasilitas,nama_fasilitas',
+            'ikon'=>['required',Rule::in(array_keys(Fasilitas::IKON))],
+        ]);
         Fasilitas::create($data);
         return back()->with('pesan','Fasilitas berhasil ditambahkan.');
     }
 
     public function update(Request $request,Fasilitas $fasilitas){
-        $data=$request->validate(['nama_fasilitas'=>['required','string','max:100',Rule::unique('fasilitas','nama_fasilitas')->ignore($fasilitas->id_fasilitas,'id_fasilitas')]]);
+        $data=$request->validate([
+            'nama_fasilitas'=>['required','string','max:100',Rule::unique('fasilitas','nama_fasilitas')->ignore($fasilitas->id_fasilitas,'id_fasilitas')],
+            'ikon'=>['required',Rule::in(array_keys(Fasilitas::IKON))],
+        ]);
         $fasilitas->update($data);
         return back()->with('pesan','Fasilitas berhasil diperbarui.');
     }
