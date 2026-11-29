@@ -1,16 +1,36 @@
 {{-- Daftar data master sederhana (kategori atau fasilitas) dengan tambah, ubah, dan hapus --}}
+@php($pakaiIkon = $pakaiIkon ?? false)
+@php($lebar = $pakaiIkon ? 'max-w-[880px]' : 'max-w-2xl')
+@php($pilihan = 'w-40 shrink-0 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
+@php($pratinjau = 'w-9 h-9 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center')
 @php($input = 'flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
-<form method="POST" action="{{ route($routeStore) }}" class="bg-white border border-gray-100 rounded-2xl p-5 flex gap-2 max-w-2xl">
+<form method="POST" action="{{ route($routeStore) }}" class="bg-white border border-gray-100 rounded-2xl p-5 flex gap-2 {{ $lebar }}">
     @csrf
+    @if ($pakaiIkon)
+        <span class="{{ $pratinjau }} self-center" data-pratinjau-ikon><x-ikon-fasilitas :ikon="old('ikon', 'umum')" /></span>
+        <select name="ikon" aria-label="Ikon" class="{{ $pilihan }}" data-pilih-ikon>
+            @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
+                <option value="{{ $kunci }}" @selected(old('ikon', 'umum') === $kunci)>{{ $nama }}</option>
+            @endforeach
+        </select>
+    @endif
     <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}">
     <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-4">Tambah</button>
 </form>
 
-<div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 max-w-2xl">
+<div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 {{ $lebar }}">
     @forelse ($items as $item)
         <div class="p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
             <form method="POST" action="{{ route($routeUpdate, $item) }}" class="flex items-center gap-1 flex-1 min-w-0">
                 @csrf @method('PUT')
+                @if ($pakaiIkon)
+                    <span class="{{ $pratinjau }}" data-pratinjau-ikon><x-ikon-fasilitas :ikon="$item->ikon" /></span>
+                    <select name="ikon" aria-label="Ikon {{ $item->$kolom }}" class="{{ $pilihan }} mr-1" data-pilih-ikon>
+                        @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
+                            <option value="{{ $kunci }}" @selected($item->ikon === $kunci)>{{ $nama }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <input type="text" name="{{ $kolom }}" required maxlength="100" value="{{ $item->$kolom }}" aria-label="Nama {{ strtolower($label) }}" class="{{ $input }}">
                 <button type="submit" title="Simpan" aria-label="Simpan {{ $item->$kolom }}"
                         class="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-primary hover:bg-primary/10">
@@ -31,3 +51,18 @@
         <p class="p-6 text-center text-sm text-gray-500">Belum ada data.</p>
     @endforelse
 </div>
+
+@if ($pakaiIkon)
+    @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
+        <template data-templat-ikon="{{ $kunci }}"><x-ikon-fasilitas :ikon="$kunci" /></template>
+    @endforeach
+    <script>
+        document.querySelectorAll('[data-pilih-ikon]').forEach(pilih => {
+            pilih.addEventListener('change', () => {
+                const templat = document.querySelector(`[data-templat-ikon="${pilih.value}"]`);
+                const pratinjau = pilih.parentElement.querySelector('[data-pratinjau-ikon]');
+                if (templat && pratinjau) pratinjau.innerHTML = templat.innerHTML;
+            });
+        });
+    </script>
+@endif
