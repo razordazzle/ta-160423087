@@ -14,7 +14,7 @@
             @endforeach
         </select>
     @endif
-    <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}">
+    <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}" @if ($pakaiIkon) data-nama-baru @endif>
     <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-4">Tambah</button>
 </form>
 
@@ -57,12 +57,31 @@
         <template data-templat-ikon="{{ $kunci }}"><x-ikon-fasilitas :ikon="$kunci" /></template>
     @endforeach
     <script>
+        const tampilkanIkon = (pilih) => {
+            const templat = document.querySelector(`[data-templat-ikon="${pilih.value}"]`);
+            const pratinjau = pilih.parentElement.querySelector('[data-pratinjau-ikon]');
+            if (templat && pratinjau) pratinjau.innerHTML = templat.innerHTML;
+        };
+
         document.querySelectorAll('[data-pilih-ikon]').forEach(pilih => {
             pilih.addEventListener('change', () => {
-                const templat = document.querySelector(`[data-templat-ikon="${pilih.value}"]`);
-                const pratinjau = pilih.parentElement.querySelector('[data-pratinjau-ikon]');
-                if (templat && pratinjau) pratinjau.innerHTML = templat.innerHTML;
+                pilih.dataset.dipilihManual = '1';
+                tampilkanIkon(pilih);
             });
         });
+
+        // Saran ikon dari nama fasilitas baru; berhenti menyarankan setelah admin memilih ikon sendiri
+        const kataKunci = @json(\App\Models\Fasilitas::KATA_KUNCI_IKON);
+        const namaBaru = document.querySelector('[data-nama-baru]');
+        if (namaBaru) {
+            const pilihBaru = namaBaru.form.querySelector('[data-pilih-ikon]');
+            namaBaru.addEventListener('input', () => {
+                if (pilihBaru.dataset.dipilihManual) return;
+                const nama = namaBaru.value.toLowerCase();
+                const cocok = Object.keys(kataKunci).find(ikon => kataKunci[ikon].some(kata => nama.includes(kata)));
+                pilihBaru.value = cocok ?? 'umum';
+                tampilkanIkon(pilihBaru);
+            });
+        }
     </script>
 @endif
