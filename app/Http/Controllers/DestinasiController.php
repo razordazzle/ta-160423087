@@ -9,7 +9,7 @@ use App\Models\Kategori;
 class DestinasiController extends Controller
 {
     public function index(Request $request){
-        $query=Destinasi::query();
+        $query=Destinasi::aktif();
 
         if($request->filled('kategori')){
             $query->whereHas('kategori',function ($q) use ($request){
@@ -26,6 +26,8 @@ class DestinasiController extends Controller
     }
 
     public function show(Destinasi $destinasi){
+        abort_unless($destinasi->aktif,404);
+
         $sebelumnya=url()->previous();
         if($sebelumnya !== url()->current() && !str_starts_with($sebelumnya,route('wishlist.index')))
             session(['detail_asal'=>$sebelumnya]);

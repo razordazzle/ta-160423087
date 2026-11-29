@@ -31,6 +31,8 @@ class LoginController extends Controller
         
         session(['id_user'=>$user->id_user]);
 
+        if($user->isAdmin()) return redirect()->route('admin.dashboard')->with('pesan','Login berhasil.');
+
         return redirect()->route('home')->with('pesan','Login berhasil.');
     }
 
