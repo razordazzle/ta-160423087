@@ -13,7 +13,7 @@
 
 <div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 {{ $lebar }}">
     @forelse ($items as $item)
-        <div class="p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
+        <div class="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 sm:gap-3">
             <form method="POST" action="{{ route($routeUpdate, $item) }}" class="flex items-center gap-1 flex-1 min-w-0">
                 @csrf @method('PUT')
                 @if ($pakaiIkon)
@@ -25,7 +25,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M20 6 9 17l-5-5"/></svg>
                 </button>
             </form>
-            <span class="w-24 shrink-0 text-right text-xs text-gray-500">{{ $item->destinasi_count }} destinasi</span>
+            <span class="order-last basis-full {{ $pakaiIkon ? 'pl-[68px]' : 'pl-4' }} text-xs text-gray-500 sm:order-none sm:basis-auto sm:w-24 sm:shrink-0 sm:pl-0 sm:text-right">{{ $item->destinasi_count }} destinasi</span>
             <form method="POST" action="{{ route($routeDestroy, $item) }}"
                   onsubmit="return confirm('Hapus {{ strtolower($label) }} “{{ $item->$kolom }}”? {{ $item->destinasi_count > 0 ? 'Data ini juga akan dilepas dari ' . $item->destinasi_count . ' destinasi.' : '' }}')">
                 @csrf @method('DELETE')
