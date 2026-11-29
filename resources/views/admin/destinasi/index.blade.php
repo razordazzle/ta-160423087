@@ -68,7 +68,7 @@
                                 @csrf @method('DELETE')
                                 <button type="submit" title="Hapus" aria-label="Hapus {{ $destinasi->nama }}"
                                         class="w-9 h-9 flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
                                 </button>
                             </form>
                         </div>
