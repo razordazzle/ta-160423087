@@ -1,18 +1,11 @@
 {{-- Daftar data master sederhana (kategori atau fasilitas) dengan tambah, ubah, dan hapus --}}
 @php($pakaiIkon = $pakaiIkon ?? false)
-@php($lebar = $pakaiIkon ? 'max-w-[880px]' : 'max-w-2xl')
-@php($pilihan = 'w-40 shrink-0 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
-@php($pratinjau = 'w-9 h-9 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center')
+@php($lebar = $pakaiIkon ? 'max-w-[876px]' : 'max-w-2xl')
 @php($input = 'flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
 <form method="POST" action="{{ route($routeStore) }}" class="bg-white border border-gray-100 rounded-2xl p-5 flex gap-2 {{ $lebar }}">
     @csrf
     @if ($pakaiIkon)
-        <span class="{{ $pratinjau }} self-center" data-pratinjau-ikon><x-ikon-fasilitas :ikon="old('ikon', 'umum')" /></span>
-        <select name="ikon" aria-label="Ikon" class="{{ $pilihan }}" data-pilih-ikon>
-            @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
-                <option value="{{ $kunci }}" @selected(old('ikon', 'umum') === $kunci)>{{ $nama }}</option>
-            @endforeach
-        </select>
+        <x-pilih-ikon :nilai="old('ikon', 'umum')" label="Ikon fasilitas baru" />
     @endif
     <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}" @if ($pakaiIkon) data-nama-baru @endif>
     <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-4">Tambah</button>
@@ -24,12 +17,7 @@
             <form method="POST" action="{{ route($routeUpdate, $item) }}" class="flex items-center gap-1 flex-1 min-w-0">
                 @csrf @method('PUT')
                 @if ($pakaiIkon)
-                    <span class="{{ $pratinjau }}" data-pratinjau-ikon><x-ikon-fasilitas :ikon="$item->ikon" /></span>
-                    <select name="ikon" aria-label="Ikon {{ $item->$kolom }}" class="{{ $pilihan }} mr-1" data-pilih-ikon>
-                        @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
-                            <option value="{{ $kunci }}" @selected($item->ikon === $kunci)>{{ $nama }}</option>
-                        @endforeach
-                    </select>
+                    <x-pilih-ikon :nilai="$item->ikon" label="Ikon {{ $item->$kolom }}" class="mr-1" />
                 @endif
                 <input type="text" name="{{ $kolom }}" required maxlength="100" value="{{ $item->$kolom }}" aria-label="Nama {{ strtolower($label) }}" class="{{ $input }}">
                 <button type="submit" title="Simpan" aria-label="Simpan {{ $item->$kolom }}"
@@ -53,35 +41,76 @@
 </div>
 
 @if ($pakaiIkon)
-    @foreach (\App\Models\Fasilitas::IKON as $kunci => $nama)
-        <template data-templat-ikon="{{ $kunci }}"><x-ikon-fasilitas :ikon="$kunci" /></template>
-    @endforeach
     <script>
-        const tampilkanIkon = (pilih) => {
-            const templat = document.querySelector(`[data-templat-ikon="${pilih.value}"]`);
-            const pratinjau = pilih.parentElement.querySelector('[data-pratinjau-ikon]');
-            if (templat && pratinjau) pratinjau.innerHTML = templat.innerHTML;
-        };
+        (() => {
+            const semua = document.querySelectorAll('[data-pilih-ikon]');
 
-        document.querySelectorAll('[data-pilih-ikon]').forEach(pilih => {
-            pilih.addEventListener('change', () => {
-                pilih.dataset.dipilihManual = '1';
-                tampilkanIkon(pilih);
-            });
-        });
+            const tutup = (wadah, fokusTombol = false) => {
+                wadah.querySelector('[data-daftar-ikon]').classList.add('hidden');
+                const tombol = wadah.querySelector('[data-tombol-ikon]');
+                tombol.setAttribute('aria-expanded', 'false');
+                if (fokusTombol) tombol.focus();
+            };
 
-        // Saran ikon dari nama fasilitas baru; berhenti menyarankan setelah admin memilih ikon sendiri
-        const kataKunci = @json(\App\Models\Fasilitas::KATA_KUNCI_IKON);
-        const namaBaru = document.querySelector('[data-nama-baru]');
-        if (namaBaru) {
-            const pilihBaru = namaBaru.form.querySelector('[data-pilih-ikon]');
-            namaBaru.addEventListener('input', () => {
-                if (pilihBaru.dataset.dipilihManual) return;
-                const nama = namaBaru.value.toLowerCase();
-                const cocok = Object.keys(kataKunci).find(ikon => kataKunci[ikon].some(kata => nama.includes(kata)));
-                pilihBaru.value = cocok ?? 'umum';
-                tampilkanIkon(pilihBaru);
+            const buka = (wadah) => {
+                semua.forEach(lain => { if (lain !== wadah) tutup(lain); });
+                const daftar = wadah.querySelector('[data-daftar-ikon]');
+                daftar.classList.remove('hidden');
+                wadah.querySelector('[data-tombol-ikon]').setAttribute('aria-expanded', 'true');
+                (daftar.querySelector('[aria-selected="true"]') ?? daftar.firstElementChild).focus();
+            };
+
+            const pilih = (wadah, nilai) => {
+                const opsi = wadah.querySelector(`[data-value="${nilai}"]`);
+                if (!opsi) return;
+                wadah.querySelector('[data-nilai-ikon]').value = nilai;
+                wadah.querySelector('[data-pratinjau-ikon]').innerHTML = opsi.querySelector('[data-ikon-pilihan]').innerHTML;
+                wadah.querySelector('[data-label-ikon]').textContent = opsi.querySelector('[data-nama-pilihan]').textContent;
+                wadah.querySelectorAll('[role="option"]').forEach(o => o.setAttribute('aria-selected', o === opsi ? 'true' : 'false'));
+            };
+
+            semua.forEach(wadah => {
+                const tombol = wadah.querySelector('[data-tombol-ikon]');
+                const daftar = wadah.querySelector('[data-daftar-ikon]');
+
+                tombol.addEventListener('click', () => daftar.classList.contains('hidden') ? buka(wadah) : tutup(wadah));
+                tombol.addEventListener('keydown', e => {
+                    if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); buka(wadah); }
+                });
+
+                daftar.addEventListener('click', e => {
+                    const opsi = e.target.closest('[role="option"]');
+                    if (!opsi) return;
+                    wadah.dataset.dipilihManual = '1';
+                    pilih(wadah, opsi.dataset.value);
+                    tutup(wadah, true);
+                });
+
+                daftar.addEventListener('keydown', e => {
+                    const opsi = document.activeElement.closest('[role="option"]');
+                    if (e.key === 'ArrowDown') { e.preventDefault(); opsi?.nextElementSibling?.focus(); }
+                    else if (e.key === 'ArrowUp') { e.preventDefault(); opsi?.previousElementSibling?.focus(); }
+                    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opsi?.click(); }
+                    else if (e.key === 'Escape' || e.key === 'Tab') { tutup(wadah, e.key === 'Escape'); }
+                });
             });
-        }
+
+            document.addEventListener('click', e => {
+                semua.forEach(wadah => { if (!wadah.contains(e.target)) tutup(wadah); });
+            });
+
+            // Saran ikon dari nama fasilitas baru; berhenti menyarankan setelah admin memilih ikon sendiri
+            const kataKunci = @json(\App\Models\Fasilitas::KATA_KUNCI_IKON);
+            const namaBaru = document.querySelector('[data-nama-baru]');
+            if (namaBaru) {
+                const wadahBaru = namaBaru.form.querySelector('[data-pilih-ikon]');
+                namaBaru.addEventListener('input', () => {
+                    if (wadahBaru.dataset.dipilihManual) return;
+                    const nama = namaBaru.value.toLowerCase();
+                    const cocok = Object.keys(kataKunci).find(ikon => kataKunci[ikon].some(kata => nama.includes(kata)));
+                    pilih(wadahBaru, cocok ?? 'umum');
+                });
+            }
+        })();
     </script>
 @endif
