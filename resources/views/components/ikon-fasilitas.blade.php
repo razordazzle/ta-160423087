@@ -3,7 +3,7 @@
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {{ $attributes->merge(['class' => 'w-5 h-5']) }}>
     @switch($ikon)
         @case('toilet')
-            <rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 9h10"/>
+            <path d="M4 12V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v8"/><path d="M9 8h10a2 2 0 0 1 0 4H3.5"/><path d="M4.5 12c0 3 3 3.5 3 6.5L7 21h9.5l-.5-2.5c0-3 3.5-3.5 4-6.5"/>
             @break
         @case('mushola')
             <path d="M4 21V10l8-6 8 6v11"/><path d="M9 21v-6h6v6"/>
