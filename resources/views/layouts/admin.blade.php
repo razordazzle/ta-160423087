@@ -17,7 +17,6 @@
     ['route' => 'admin.destinasi.index', 'aktif' => 'admin.destinasi.*', 'label' => 'Destinasi'],
     ['route' => 'admin.kategori.index', 'aktif' => 'admin.kategori.*', 'label' => 'Kategori'],
     ['route' => 'admin.fasilitas.index', 'aktif' => 'admin.fasilitas.*', 'label' => 'Fasilitas'],
-    ['route' => 'admin.bobot.edit', 'aktif' => 'admin.bobot.*', 'label' => 'Bobot Default'],
 ])
 <div class="min-h-screen lg:flex">
     {{-- Sidebar (desktop) --}}

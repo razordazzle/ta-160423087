@@ -66,7 +66,4 @@ Route::prefix('admin')->name('admin.')->middleware('admin')->group(function(){
     Route::post('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'store'])->name('fasilitas.store');
     Route::put('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'update'])->name('fasilitas.update');
     Route::delete('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'destroy'])->name('fasilitas.destroy');
-
-    Route::get('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'edit'])->name('bobot.edit');
-    Route::put('/bobot-default',[\App\Http\Controllers\Admin\BobotDefaultController::class,'update'])->name('bobot.update');
 });
