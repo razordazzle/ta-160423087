@@ -24,7 +24,7 @@ class BobotDefaultSeeder extends Seeder
 
         $idKriteria=Kriteria::pluck('id_kriteria','nama_kriteria');
         foreach($bobot as $nama=>$nilai){
-            BobotDefault::create(['id_kriteria'=>$idKriteria[$nama],'nilai_bobot'=>$nilai]);
+            BobotDefault::updateOrCreate(['id_kriteria'=>$idKriteria[$nama]],['nilai_bobot'=>$nilai]);
         }
     }
 }
