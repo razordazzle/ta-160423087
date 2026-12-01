@@ -33,7 +33,6 @@
     <h2 class="font-heading font-bold text-gray-900">Akses cepat</h2>
     <div class="mt-3 flex flex-wrap gap-2">
         <a href="{{ route('admin.destinasi.create') }}" class="bg-primary text-white text-sm font-semibold rounded-xl px-4 py-2.5">Tambah Destinasi</a>
-        <a href="{{ route('admin.bobot.edit') }}" class="bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2.5">Ubah Bobot Default</a>
     </div>
 </div>
 @endsection
