@@ -8,7 +8,10 @@
         <x-pilih-ikon :nilai="old('ikon', 'umum')" label="Ikon fasilitas baru" />
     @endif
     <input type="text" name="{{ $kolom }}" required maxlength="100" placeholder="Nama {{ strtolower($label) }} baru" class="{{ $input }}" @if ($pakaiIkon) data-nama-baru @endif>
-    <button type="submit" class="bg-primary text-white text-sm font-semibold rounded-xl px-4">Tambah</button>
+    <button type="submit" title="Tambah {{ strtolower($label) }}" aria-label="Tambah {{ strtolower($label) }}" class="inline-flex items-center justify-center gap-1.5 shrink-0 bg-primary text-white text-sm font-semibold rounded-xl px-3 sm:px-4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        <span class="hidden sm:inline">Tambah</span>
+    </button>
 </form>
 
 <div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 {{ $lebar }}">

@@ -71,14 +71,18 @@
                             <img src="{{ asset('storage/destinasi/' . $destinasi->gambar) }}" alt="{{ $destinasi->nama }}" loading="lazy" class="absolute inset-0 h-full w-full object-cover">
                         @endif
 
-                        <form method="POST" action="{{ route('wishlist.toggle',$destinasi) }}" class="absolute top-3 right-3" data-wishlist>
-                            @csrf
-                            <button type="submit" class="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow-sm {{ $sudahWishlist ? 'text-red-500' : 'text-gray-600' }}" aria-label="{{ $sudahWishlist ? 'Hapus dari wishlist' : 'Tambah ke wishlist' }}">
-                                <svg viewBox="0 0 20 20" fill="{{ $sudahWishlist ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4.5 h-4.5">
-                                    <path d="M10 17.5s-6.5-4-8.5-8A4.5 4.5 0 0 1 10 5a4.5 4.5 0 0 1 8.5 4.5c-2 4-8.5 8-8.5 8Z"/>
-                                </svg>
-                            </button>
-                        </form>
+                        @if ($destinasi->trashed())
+                            <span class="absolute top-3 right-3 bg-white/90 text-gray-600 text-xs font-semibold rounded-full px-3 py-1.5 shadow-sm">Sudah tidak tersedia</span>
+                        @else
+                            <form method="POST" action="{{ route('wishlist.toggle',$destinasi) }}" class="absolute top-3 right-3" data-wishlist>
+                                @csrf
+                                <button type="submit" class="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow-sm {{ $sudahWishlist ? 'text-red-500' : 'text-gray-600' }}" aria-label="{{ $sudahWishlist ? 'Hapus dari wishlist' : 'Tambah ke wishlist' }}">
+                                    <svg viewBox="0 0 20 20" fill="{{ $sudahWishlist ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4.5 h-4.5">
+                                        <path d="M10 17.5s-6.5-4-8.5-8A4.5 4.5 0 0 1 10 5a4.5 4.5 0 0 1 8.5 4.5c-2 4-8.5 8-8.5 8Z"/>
+                                    </svg>
+                                </button>
+                            </form>
+                        @endif
 
                         <span class="absolute -bottom-4 left-4 w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-heading font-bold text-sm border-4 border-white shadow">#{{ $index+1 }}</span>
                     </div>

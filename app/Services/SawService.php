@@ -34,7 +34,7 @@ class SawService{
 
     // bentuk matrix keputusan (xij) u/ seluruh destinasi
     private function bentukMatriks(Pencarian $pencarian):array{
-        $destinasiSemua=Destinasi::aktif()->with('fasilitas')->get();
+        $destinasiSemua=Destinasi::with('fasilitas')->get();
         $idFasilitasDiinginkan=$pencarian->fasilitasPrioritas->pluck('id_fasilitas');
 
         $matriks=[];
