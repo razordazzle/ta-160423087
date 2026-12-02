@@ -11,8 +11,14 @@
         <button type="submit" class="bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4">Cari</button>
     </form>
     <div class="flex gap-2">
-        <a href="{{ route('admin.destinasi.sampah') }}" class="flex-1 sm:flex-none whitespace-nowrap bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2.5 text-center">Sampah ({{ $jumlahSampah }})</a>
-        <a href="{{ route('admin.destinasi.create') }}" class="flex-1 sm:flex-none whitespace-nowrap bg-primary text-white text-sm font-semibold rounded-xl px-4 py-2.5 text-center">Tambah Destinasi</a>
+        <a href="{{ route('admin.destinasi.sampah') }}" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-slate-100 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2.5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            Sampah ({{ $jumlahSampah }})
+        </a>
+        <a href="{{ route('admin.destinasi.create') }}" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-primary text-white text-sm font-semibold rounded-xl px-4 py-2.5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            Tambah Destinasi
+        </a>
     </div>
 </div>
 
