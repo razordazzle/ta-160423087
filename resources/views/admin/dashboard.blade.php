@@ -5,8 +5,8 @@
 
 @section('content')
 @php($kartu = [
-    ['label' => 'Destinasi aktif', 'nilai' => $ringkasan['destinasiAktif'], 'route' => 'admin.destinasi.index'],
-    ['label' => 'Destinasi nonaktif', 'nilai' => $ringkasan['destinasiNonaktif'], 'route' => 'admin.destinasi.index'],
+    ['label' => 'Destinasi', 'nilai' => $ringkasan['destinasi'], 'route' => 'admin.destinasi.index'],
+    ['label' => 'Destinasi di Sampah', 'nilai' => $ringkasan['destinasiSampah'], 'route' => 'admin.destinasi.sampah'],
     ['label' => 'Kategori', 'nilai' => $ringkasan['kategori'], 'route' => 'admin.kategori.index'],
     ['label' => 'Fasilitas', 'nilai' => $ringkasan['fasilitas'], 'route' => 'admin.fasilitas.index'],
     ['label' => 'Pengguna terdaftar', 'nilai' => $ringkasan['penggunaTerdaftar'], 'route' => null],

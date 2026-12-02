@@ -13,8 +13,8 @@ class DashboardController extends Controller
 {
     public function index(){
         $ringkasan=[
-            'destinasiAktif'=>Destinasi::aktif()->count(),
-            'destinasiNonaktif'=>Destinasi::where('aktif',false)->count(),
+            'destinasi'=>Destinasi::count(),
+            'destinasiSampah'=>Destinasi::onlyTrashed()->count(),
             'kategori'=>Kategori::count(),
             'fasilitas'=>Fasilitas::count(),
             'penggunaTerdaftar'=>User::whereNotNull('email')->where('peran','pengguna')->count(),

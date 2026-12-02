@@ -54,7 +54,8 @@ Route::prefix('admin')->name('admin.')->middleware('admin')->group(function(){
     Route::post('/destinasi',[\App\Http\Controllers\Admin\DestinasiController::class,'store'])->name('destinasi.store');
     Route::get('/destinasi/{destinasi}/ubah',[\App\Http\Controllers\Admin\DestinasiController::class,'edit'])->name('destinasi.edit');
     Route::put('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'update'])->name('destinasi.update');
-    Route::patch('/destinasi/{destinasi}/status',[\App\Http\Controllers\Admin\DestinasiController::class,'status'])->name('destinasi.status');
+    Route::get('/destinasi/sampah',[\App\Http\Controllers\Admin\DestinasiController::class,'sampah'])->name('destinasi.sampah');
+    Route::patch('/destinasi/{destinasi}/pulihkan',[\App\Http\Controllers\Admin\DestinasiController::class,'pulihkan'])->name('destinasi.pulihkan')->withTrashed();
     Route::delete('/destinasi/{destinasi}',[\App\Http\Controllers\Admin\DestinasiController::class,'destroy'])->name('destinasi.destroy');
 
     Route::get('/kategori',[\App\Http\Controllers\Admin\KategoriController::class,'index'])->name('kategori.index');

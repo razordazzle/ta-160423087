@@ -22,6 +22,6 @@ class Pencarian extends Model
     }
 
     public function hasilRekomendasi(){
-        return $this->belongsToMany(Destinasi::class,'hasil_rekomendasi','id_pencarian','id_destinasi')->withPivot('nilai_preferensi');
+        return $this->belongsToMany(Destinasi::class,'hasil_rekomendasi','id_pencarian','id_destinasi')->withPivot('nilai_preferensi')->withTrashed();
     }
 }

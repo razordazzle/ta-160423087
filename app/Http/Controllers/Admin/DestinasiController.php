@@ -7,7 +7,6 @@ use App\Models\Destinasi;
 use App\Models\Fasilitas;
 use App\Models\Kategori;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -17,12 +16,13 @@ class DestinasiController extends Controller
         $query=Destinasi::with('kategori')->orderBy('nama');
         if($request->filled('q')) $query->where('nama','like','%'.$request->q.'%');
         $destinasiList=$query->get();
+        $jumlahSampah=Destinasi::onlyTrashed()->count();
 
-        return view('admin.destinasi.index',compact('destinasiList'));
+        return view('admin.destinasi.index',compact('destinasiList','jumlahSampah'));
     }
 
     public function create(){
-        $destinasi=new Destinasi(['aktif'=>true]);
+        $destinasi=new Destinasi();
         return $this->form($destinasi);
     }
 
@@ -56,33 +56,22 @@ class DestinasiController extends Controller
         return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil diperbarui.');
     }
 
-    public function status(Destinasi $destinasi){
-        $destinasi->update(['aktif'=>!$destinasi->aktif]);
+    public function destroy(Destinasi $destinasi){
+        $destinasi->delete();
 
-        if(!$destinasi->aktif){
-            $destinasi->wishlistPengguna()->detach();
-            return back()->with('pesan','Destinasi dinonaktifkan dan tidak lagi ditampilkan kepada pengguna.');
-        }
-
-        return back()->with('pesan','Destinasi diaktifkan kembali.');
+        return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi dipindahkan ke Sampah dan tidak lagi ditampilkan kepada pengguna.');
     }
 
-    public function destroy(Destinasi $destinasi){
-        if($destinasi->hasilRekomendasi()->exists())
-            return back()->withErrors(['hapus'=>'Destinasi sudah tercatat pada riwayat rekomendasi pengguna sehingga tidak dapat dihapus. Nonaktifkan destinasi ini sebagai gantinya.']);
+    public function sampah(){
+        $destinasiList=Destinasi::onlyTrashed()->with('kategori')->orderByDesc('deleted_at')->get();
 
-        $gambar=$destinasi->gambar;
+        return view('admin.destinasi.sampah',compact('destinasiList'));
+    }
 
-        DB::transaction(function() use ($destinasi){
-            $destinasi->kategori()->detach();
-            $destinasi->fasilitas()->detach();
-            $destinasi->wishlistPengguna()->detach();
-            $destinasi->delete();
-        });
+    public function pulihkan(Destinasi $destinasi){
+        $destinasi->restore();
 
-        $this->hapusGambar($gambar);
-
-        return redirect()->route('admin.destinasi.index')->with('pesan','Destinasi berhasil dihapus.');
+        return back()->with('pesan','Destinasi berhasil dipulihkan dan kembali ditampilkan kepada pengguna.');
     }
 
     private function form(Destinasi $destinasi){
@@ -112,7 +101,7 @@ class DestinasiController extends Controller
             'latitude.between'=>'Latitude harus berada di wilayah Bali (-8,9 sampai -8,05).',
             'longitude.between'=>'Longitude harus berada di wilayah Bali (114,4 sampai 115,75).',
             'kategori.required'=>'Pilih minimal satu kategori.',
-            'nama.unique'=>'Destinasi dengan nama tersebut sudah ada.',
+            'nama.unique'=>'Nama destinasi sudah digunakan. Periksa juga halaman Sampah apabila destinasi tersebut pernah dihapus.',
         ]);
 
         unset($data['gambar'],$data['kategori'],$data['fasilitas']);

@@ -8,7 +8,7 @@ use App\Models\User;
 class HomeController extends Controller
 {
     public function index(){
-        $destinasiPopuler=Destinasi::aktif()->orderByDesc('popularitas')->orderByDesc('rating')->take(2)->get();
+        $destinasiPopuler=Destinasi::orderByDesc('popularitas')->orderByDesc('rating')->take(2)->get();
 
         $user=User::find(session('id_user'));
         $jumlahWishlist=$user->wishlist->count();

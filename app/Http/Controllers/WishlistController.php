@@ -35,8 +35,6 @@ class WishlistController extends Controller
     public function toggle(Request $request,Destinasi $destinasi){
         $user=User::find(session('id_user'));
 
-        if(!$destinasi->aktif && !$user->wishlist->contains($destinasi->id_destinasi)) abort(404);
-
         if($user->wishlist->contains($destinasi->id_destinasi)){
             $user->wishlist()->detach($destinasi->id_destinasi);
             $pesan='Dihapus dari wishlist.';
