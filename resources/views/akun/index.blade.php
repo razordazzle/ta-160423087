@@ -145,7 +145,7 @@
                         <a href="{{ route('akun.riwayat.buka',$p->id_pencarian) }}" class="flex items-center gap-3 bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
                             <div class="flex-1 min-w-0">
                                 <p class="font-heading font-bold text-gray-900 truncate">{{ $p->lokasi_awal }}</p>
-                                <p class="text-xs text-gray-500 mt-0.5">{{ $p->waktu_pencarian->format('d/m/Y H:i') }}</p>
+                                <p class="text-xs text-gray-500 mt-0.5"><x-waktu-lokal :waktu="$p->waktu_pencarian" /></p>
                                 @if ($p->teratas)
                                     <p class="text-xs text-primary font-semibold mt-1">Peringkat 1: {{ $p->teratas->nama }}</p>
                                 @endif
