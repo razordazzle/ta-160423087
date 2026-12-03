@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Fasilitas extends Model
 {
+    use SoftDeletes;
+
     protected $table='fasilitas';
     protected $primaryKey='id_fasilitas';
     public $timestamps=false;
@@ -42,11 +46,7 @@ class Fasilitas extends Model
         'loker'=>['loker','penitipan','locker'],
     ];
 
-    public function destinasi(){
+    public function destinasi():BelongsToMany{
         return $this->belongsToMany(Destinasi::class,'destinasi_fasilitas','id_fasilitas','id_destinasi');
-    }
-
-    public function pencarian(){
-        return $this->belongsToMany(Pencarian::class,'pencarian_fasilitas','id_fasilitas','id_pencarian');
     }
 }
