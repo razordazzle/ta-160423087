@@ -66,5 +66,7 @@ Route::prefix('admin')->name('admin.')->middleware('admin')->group(function(){
     Route::get('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'index'])->name('fasilitas.index');
     Route::post('/fasilitas',[\App\Http\Controllers\Admin\FasilitasController::class,'store'])->name('fasilitas.store');
     Route::put('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'update'])->name('fasilitas.update');
+    Route::get('/fasilitas/sampah',[\App\Http\Controllers\Admin\FasilitasController::class,'sampah'])->name('fasilitas.sampah');
+    Route::patch('/fasilitas/{fasilitas}/pulihkan',[\App\Http\Controllers\Admin\FasilitasController::class,'pulihkan'])->name('fasilitas.pulihkan')->withTrashed();
     Route::delete('/fasilitas/{fasilitas}',[\App\Http\Controllers\Admin\FasilitasController::class,'destroy'])->name('fasilitas.destroy');
 });
