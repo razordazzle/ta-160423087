@@ -30,7 +30,7 @@
                         </div>
                     </td>
                     <td class="px-4 py-3">{{ $destinasi->kategori->pluck('nama_kategori')->join(', ') }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $destinasi->deleted_at->translatedFormat('j F Y, H.i') }}</td>
+                    <td class="px-4 py-3 text-gray-600"><x-waktu-lokal :waktu="$destinasi->deleted_at" format="panjang" /></td>
                     <td class="px-4 py-3"><x-admin.tombol-pulihkan :action="route('admin.destinasi.pulihkan', $destinasi)" :nama="$destinasi->nama" /></td>
                 </tr>
             @empty

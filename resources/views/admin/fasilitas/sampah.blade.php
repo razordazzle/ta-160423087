@@ -28,7 +28,7 @@
                         </div>
                     </td>
                     <td class="px-4 py-3">{{ $fasilitas->destinasi_count }} destinasi</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $fasilitas->deleted_at->translatedFormat('j F Y, H.i') }}</td>
+                    <td class="px-4 py-3 text-gray-600"><x-waktu-lokal :waktu="$fasilitas->deleted_at" format="panjang" /></td>
                     <td class="px-4 py-3"><x-admin.tombol-pulihkan :action="route('admin.fasilitas.pulihkan', $fasilitas)" :nama="$fasilitas->nama_fasilitas" /></td>
                 </tr>
             @empty
