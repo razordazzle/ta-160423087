@@ -19,8 +19,8 @@
     ['route' => 'admin.fasilitas.index', 'aktif' => 'admin.fasilitas.*', 'label' => 'Fasilitas'],
 ])
 <div class="min-h-screen lg:flex">
-    {{-- Sidebar (desktop) --}}
-    <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-gray-100 px-5 py-6">
+    {{-- Sidebar (desktop), tetap terlihat selama halaman di-scroll --}}
+    <aside class="hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto w-64 shrink-0 bg-white border-r border-gray-100 px-5 py-6">
         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-2">
             <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-8 h-8">
             <span class="font-brand text-xl text-gray-900">Singgah</span>
@@ -58,7 +58,7 @@
 
     <div id="latar-menu" class="lg:hidden fixed inset-0 z-40 bg-black/40 hidden"></div>
     <aside id="menu-admin" aria-label="Menu admin"
-           class="lg:hidden fixed inset-y-0 left-0 z-50 w-72 max-w-[85%] bg-white px-5 py-6 flex flex-col -translate-x-full transition-transform duration-200">
+           class="lg:hidden fixed inset-y-0 left-0 z-50 w-72 max-w-[85%] overflow-y-auto bg-white px-5 py-6 flex flex-col -translate-x-full transition-transform duration-200">
         <div class="flex items-center justify-between">
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-2">
                 <img src="{{ asset('brand/logo-mark.png') }}" alt="" class="w-8 h-8">
