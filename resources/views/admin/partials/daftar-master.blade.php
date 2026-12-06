@@ -5,6 +5,12 @@
 @php($labelKecil = strtolower($label))
 @php($lebar = $pakaiIkon ? 'max-w-[876px]' : 'max-w-2xl')
 @php($input = 'flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary')
+@if ($pakaiSampah)
+    <div class="mb-3 flex justify-end {{ $lebar }}">
+        <x-admin.tombol-sampah :href="route($routeSampah)" :jumlah="$jumlahSampah" />
+    </div>
+@endif
+
 <form method="POST" action="{{ route($routeStore) }}" class="bg-white border border-gray-100 rounded-2xl p-5 flex gap-2 {{ $lebar }}">
     @csrf
     @if ($pakaiIkon)
@@ -17,13 +23,7 @@
     </button>
 </form>
 
-@if ($pakaiSampah)
-    <div class="mt-5 flex justify-end {{ $lebar }}">
-        <x-admin.tombol-sampah :href="route($routeSampah)" :jumlah="$jumlahSampah" />
-    </div>
-@endif
-
-<div class="{{ $pakaiSampah ? 'mt-3' : 'mt-5' }} bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 {{ $lebar }}">
+<div class="mt-5 bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 {{ $lebar }}">
     @forelse ($items as $item)
         <div class="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 sm:gap-3">
             <form method="POST" action="{{ route($routeUpdate, $item) }}" class="flex items-center gap-1 flex-1 min-w-0">
