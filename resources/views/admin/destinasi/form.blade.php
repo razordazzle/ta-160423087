@@ -50,9 +50,8 @@
             <input id="gambar" name="gambar" type="file" accept="image/jpeg,image/png,image/webp" {{ $destinasi->exists ? '' : 'required' }}
                    class="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold">
             <p class="mt-1 text-xs text-gray-500">JPG, PNG, atau WebP, maksimal 2 MB.</p>
-            @if ($destinasi->gambar)
-                <img src="{{ asset('storage/destinasi/' . $destinasi->gambar) }}" alt="" class="mt-3 w-40 h-28 rounded-xl object-cover">
-            @endif
+            <img id="pratinjau-foto" alt="" class="mt-3 w-40 h-28 rounded-xl object-cover"
+                @if ($destinasi->gambar) src="{{ asset('storage/destinasi/'.$destinasi->gambar) }}" @else hidden @endif>
         </div>
         <div class="md:col-span-2">
             <label for="deskripsi" class="{{ $label }}">Deskripsi singkat</label>
@@ -141,6 +140,20 @@
         marker.on('dragend',function(){isiKoordinat(marker.getLatLng());});
 
         tampilkan(true);
+
+        var inputFoto=document.getElementById('gambar');
+        var pratinjauFoto=document.getElementById('pratinjau-foto');
+        var fotoTersimpan=pratinjauFoto.getAttribute('src');
+        var urlSementara=null;
+
+        inputFoto.addEventListener('change',function(){
+            if(urlSementara) URL.revokeObjectURL(urlSementara);
+            urlSementara=inputFoto.files.length?URL.createObjectURL(inputFoto.files[0]):null;
+
+            var sumber=urlSementara || fotoTersimpan;
+            pratinjauFoto.hidden=!sumber;
+            if(sumber) pratinjauFoto.src=sumber;
+        });
     });
 </script>
 @endsection
